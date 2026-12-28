@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Headless SDK (example)</title>
+<body style="font:16px system-ui;margin:24px">
+<h1>No party bar at all</h1>
+<button id="create">Start a party</button>
+<pre id="out">Not in a party.</pre>
+<script type="module">
+  import { connect } from "{{PARTY}}/sdk.js";
+  const party = await connect();
+  const show = () => (out.textContent = party.inParty ? party.members.map((m) => (m.host ? "* " : "  ") + m.username).join("\n") : "Not in a party.");
+  party.on("change", show);
+  show();
+  create.addEventListener("click", () => party.create());
+</script>

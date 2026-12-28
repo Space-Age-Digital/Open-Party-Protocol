@@ -1,0 +1,30 @@
+{
+  "name": "open-party",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -b packages/sdk packages/server packages/party-bar && node build.mjs",
+    "dev": "npm run build && node packages/server/dist/cli.js",
+    "demo": "npm run build && node examples/demo.ts",
+    "lint": "biome lint packages examples tests",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/protocol.ts",
+    "test:browser": "npm run build && node --test tests/browser.ts",
+    "check": "npm run lint && npm run build && npm run typecheck && node --test tests/protocol.ts tests/browser.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.63.0",
+    "typescript": "^5.9.3"
+  }
+}

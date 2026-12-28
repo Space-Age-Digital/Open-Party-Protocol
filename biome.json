@@ -1,0 +1,7 @@
+{
+  "linter": {
+    "enabled": true,
+    "rules": { "preset": "recommended", "style": { "noNonNullAssertion": "off", "useTemplate": "off" }, "suspicious": { "noAssignInExpressions": "off" } }
+  },
+  "files": { "includes": ["**/*.ts", "!**/dist", "!**/public"] }
+}

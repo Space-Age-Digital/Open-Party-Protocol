@@ -1,0 +1,98 @@
+/** Open Party Protocol, version 1: the wire types. spec/protocol.md is the normative text. */
+export const VERSION = 1;
+export const PREFIX = "/opp/v1";
+export const FRAGMENT_KEY = "opp";
+
+export interface Member {
+  /** Temporary, unique within the party. Use this, never the username, to tell members apart. */
+  id: string;
+  username: string;
+  /** Derived from the party's one `host` value. */
+  host: boolean;
+  connected: boolean;
+}
+
+export interface Destination {
+  url: string;
+  /** Goes up on every travel, so travelling to the same URL again is still a change. */
+  seq: number;
+}
+
+export interface PartySnapshot {
+  version: 1;
+  id: string;
+  revision: number;
+  host: string;
+  members: Member[];
+  destination: Destination | null;
+  /** Ids of members who were removed (not those who left). */
+  removed: string[];
+}
+
+export interface Session {
+  credential: string;
+  memberId: string;
+  party: PartySnapshot;
+}
+
+export interface Invite {
+  invite: string;
+  code: string;
+  expiresAt: number;
+}
+
+export interface Proof {
+  proof: string;
+  expiresAt: number;
+}
+
+export type Verification =
+  | { valid: false }
+  | { valid: true; partyId: string; memberId: string; username: string; host: boolean; revision: number; expiresAt: number };
+
+export type ErrorCode =
+  | "bad_request"
+  | "unauthorized"
+  | "forbidden"
+  | "not_found"
+  | "invalid_invite"
+  | "invalid_handoff"
+  | "party_full"
+  | "rate_limited"
+  | "server_error";
+
+export type ServerMessage = { type: "party"; party: PartySnapshot } | { type: "end"; reason: EndReason };
+export type EndReason = "left" | "removed" | "expired";
+
+/** What travels in the `#opp=` fragment: base64url(JSON). Never carries a member credential. */
+export type FragmentData = { s: string; i: string } | { s: string; h: string; n: number };
+
+export function encodeFragment(data: FragmentData): string {
+  return btoa(JSON.stringify(data)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+export function decodeFragment(value: string): FragmentData | null {
+  try {
+    const data = JSON.parse(atob(value.replaceAll("-", "+").replaceAll("_", "/")));
+    if (typeof data?.s !== "string") return null;
+    if (typeof data.i === "string") return { s: data.s, i: data.i };
+    if (typeof data.h === "string" && typeof data.n === "number") return { s: data.s, h: data.h, n: data.n };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** https anywhere, http only on this machine, no embedded credentials. Returns the normalised URL or null. */
+export function safeUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 2000) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || url.hostname.endsWith(".localhost");
+  if (url.username || url.password) return null;
+  return url.protocol === "https:" || (url.protocol === "http:" && local) ? url.href : null;
+}

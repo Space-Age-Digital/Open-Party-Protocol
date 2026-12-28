@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trivia (example game)</title>
+<style>body{font:16px system-ui;margin:24px}button.answer{margin:4px;padding:8px 14px}</style>
+<h1>Private trivia room</h1>
+<p id="note">Join or start a party to get a room.</p>
+<div id="game" hidden>
+  <p>Which planet has the most moons?</p>
+  <div><button class="answer">Saturn</button><button class="answer">Jupiter</button></div>
+  <ul id="players"></ul>
+</div>
+
+<script type="module" src="{{PARTY}}/party.js"></script>
+<party-bar server="{{PARTY}}" servers="{{ACCEPT}}" theme="dark">
+  <button slot="actions" data-go="{{arena}}">Arena</button>
+  <party-voice-controls slot="actions"></party-voice-controls>
+</party-bar>
+
+<script type="module" src="/party-voice.js"></script>
+<script type="module">
+  import { connect } from "{{PARTY}}/party.js";
+
+  const party = await connect({ servers: "{{ACCEPT}}".split(" ") });
+  const voice = document.querySelector("party-voice-controls");
+  voice.party = party;
+  let proof, timer, answer = "";
+
+  const outside = (text) => { game.hidden = true; note.textContent = text; };
+
+  async function refresh() {
+    if (!party.inParty) return;
+    try {
+      // A proof says "this visitor is this party member" to our server, without handing over the credential.
+      if (!proof || proof.expiresAt - Date.now() < 60_000) proof = await party.proof(location.origin);
+      const response = await fetch("/room", { method: "POST", body: JSON.stringify({ server: proof.server, proof: proof.proof, answer }) });
+      if (!response.ok) { proof = undefined; return outside("You are not allowed in that room."); }
+      const room = await response.json();
+      note.textContent = "Your party's private room";
+      game.hidden = false;
+      players.replaceChildren(...room.players.map((p) => Object.assign(document.createElement("li"), { textContent: p.name + (p.answered ? " ✓" : "") })));
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+
+  party.on("connect", () => { clearInterval(timer); proof = undefined; timer = setInterval(refresh, 1000); refresh(); });
+  party.on("memberJoined", refresh); // optional: admit them straight away
+  party.on("end", () => { clearInterval(timer); proof = undefined; outside("You left the party, so the room is closed to you."); });
+  for (const b of document.querySelectorAll(".answer")) b.addEventListener("click", () => { answer = b.textContent; refresh(); });
+  document.querySelector("[data-go]").addEventListener("click", (e) => party.travel(e.target.dataset.go).catch((x) => alert(x.message)));
+</script>

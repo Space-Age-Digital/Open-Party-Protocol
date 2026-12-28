@@ -1,0 +1,215 @@
+// Protocol tests over plain HTTP and WebSocket, so another server implementation can run them too:
+//   OPP_SERVER=https://party.example.com node --test tests/protocol.ts   (rule and clock tests are skipped)
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { verifyMember } from "@open-party/sdk/service";
+import { Parties, startServer } from "@open-party/server";
+
+const external = process.env.OPP_SERVER?.replace(/\/$/, "");
+const A = "https://game-a.example";
+const B = "https://game-b.example";
+let base = external ?? "";
+let local: Awaited<ReturnType<typeof startServer>> | undefined;
+
+before(async () => {
+  if (external) return;
+  local = await startServer({ port: 0, ratePerMinute: 10_000 });
+  base = local.url;
+});
+after(() => local?.close());
+
+// biome-ignore lint/suspicious/noExplicitAny: test helper over JSON
+async function call(path: string, body?: unknown, credential?: string, origin = A): Promise<{ status: number; body: any }> {
+  const response = await fetch(`${base}/opp/v1${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { origin, "content-type": "application/json", ...(credential ? { authorization: `Bearer ${credential}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function partyOfTwo() {
+  const host = (await call("/parties", { username: "Alex" })).body;
+  const invite = (await call("/party/invite", {}, host.credential)).body;
+  const guest = (await call("/join", { invite: invite.invite, username: "Sam" })).body;
+  return { host, guest, invite };
+}
+const get = async (credential: string, origin = A) => (await call("/party", undefined, credential, origin)).body;
+
+describe("membership", () => {
+  test("create, join by link and by code, duplicate names", async () => {
+    const { host, invite } = await partyOfTwo();
+    const twin = (await call("/join", { code: invite.code.toLowerCase(), username: "Alex" })).body;
+    const names = twin.party.members.map((m: { username: string }) => m.username);
+    assert.deepEqual(names, ["Alex", "Sam", "Alex"]);
+    assert.notEqual(twin.memberId, host.memberId);
+    assert.equal(twin.party.members.filter((m: { host: boolean }) => m.host).length, 1);
+  });
+
+  test("names are cleaned and invalid invites refused", async () => {
+    const made = (await call("/parties", { username: "  \u202eEvil\u0000 " + "x".repeat(80) })).body;
+    assert.equal(made.party.members[0].username.length, 24);
+    assert.ok(made.party.members[0].username.startsWith("Evil"));
+    assert.equal((await call("/join", { invite: "nope" })).body.error.code, "invalid_invite");
+  });
+
+  test("only the host manages the party", async () => {
+    const { host, guest } = await partyOfTwo();
+    for (const [path, body] of [
+      ["/party/remove", { memberId: host.memberId }],
+      ["/party/host", { memberId: guest.memberId }],
+      ["/party/travel", { url: B }],
+      ["/party/invite/reset", {}],
+    ] as const) {
+      assert.equal((await call(path, body, guest.credential)).status, 403, path);
+    }
+    assert.equal((await call("/party/leave", {}, "made-up")).status, 401);
+  });
+
+  test("host transfer and departure", async () => {
+    const { host, guest } = await partyOfTwo();
+    await call("/party/host", { memberId: guest.memberId }, host.credential);
+    assert.equal((await get(host.credential)).host, guest.memberId);
+    await call("/party/leave", {}, guest.credential);
+    const party = await get(host.credential);
+    assert.equal(party.host, host.memberId);
+    assert.deepEqual(party.removed, []);
+  });
+
+  test("removal revokes credential, proofs, handoffs and the old invite", async () => {
+    const { host, guest, invite } = await partyOfTwo();
+    await call("/party/travel", { url: `${B}/play` }, host.credential);
+    const proof = (await call("/party/proof", { audience: B }, guest.credential)).body.proof;
+    const handoff = (await call("/handoff", { url: `${B}/play` }, guest.credential)).body.handoff;
+    assert.equal((await call("/verify", { proof, audience: B })).body.valid, true);
+    await call("/party/remove", { memberId: guest.memberId }, host.credential);
+    assert.equal((await call("/party", undefined, guest.credential)).status, 401);
+    assert.equal((await call("/party/proof", { audience: B }, guest.credential)).status, 401);
+    assert.equal((await call("/verify", { proof, audience: B })).body.valid, false);
+    assert.equal((await call("/handoff/redeem", { handoff }, undefined, B)).status, 401);
+    assert.equal((await call("/join", { invite: invite.invite })).status, 404);
+    assert.equal((await call("/join", { code: invite.code })).status, 404);
+    assert.deepEqual((await get(host.credential)).removed, [guest.memberId]);
+  });
+});
+
+describe("travel and handoff", () => {
+  test("handoff is single use, bound to the destination origin, and keeps the member", async () => {
+    const { host, guest } = await partyOfTwo();
+    assert.equal((await call("/handoff", { url: `${B}/` }, guest.credential)).status, 403, "nowhere to go yet");
+    await call("/party/travel", { url: `${B}/` }, host.credential);
+    assert.equal((await call("/handoff", { url: "https://elsewhere.example/" }, guest.credential)).status, 403);
+    const { handoff } = (await call("/handoff", { url: `${B}/` }, guest.credential)).body;
+    assert.equal((await call("/handoff/redeem", { handoff }, undefined, "https://evil.example")).status, 401);
+    const arrived = await call("/handoff/redeem", { handoff }, undefined, B);
+    assert.equal(arrived.body.memberId, guest.memberId);
+    assert.equal(arrived.body.party.members.length, 2);
+    assert.equal((await call("/handoff/redeem", { handoff }, undefined, B)).status, 401, "replay");
+    // Each credential works only on the origin it was issued to.
+    assert.equal((await call("/party", undefined, arrived.body.credential, B)).status, 200);
+    assert.equal((await call("/party", undefined, arrived.body.credential, A)).status, 401);
+  });
+
+  test("unsafe destinations are refused", async () => {
+    const { host } = await partyOfTwo();
+    for (const url of ["javascript:alert(1)", "http://example.com", "https://user:pw@example.com", "data:text/html,x", 5]) {
+      assert.equal((await call("/party/travel", { url }, host.credential)).status, 400, String(url));
+    }
+  });
+});
+
+describe("service verification", () => {
+  test("audience and server allowlist", async () => {
+    const { guest } = await partyOfTwo();
+    const { proof } = (await call("/party/proof", { audience: A }, guest.credential)).body;
+    const ok = await verifyMember({ server: base, proof, audience: A, servers: [base] });
+    assert.equal(ok?.memberId, guest.memberId);
+    assert.equal(ok?.group, `${base}#${ok?.partyId}`);
+    assert.equal(await verifyMember({ server: base, proof, audience: B, servers: "*" }), null);
+    assert.equal(await verifyMember({ server: base, proof, audience: A, servers: ["https://other.example"] }), null);
+    assert.equal(await verifyMember({ server: "http://localhost:1", proof, audience: A, servers: "*" }), null, "unreachable denies");
+  });
+});
+
+describe("sockets", () => {
+  const listen = (credential: string) => {
+    const socket = new WebSocket(`${base.replace(/^http/, "ws")}/opp/v1/socket`);
+    // biome-ignore lint/suspicious/noExplicitAny: test helper over JSON
+    const messages: any[] = [];
+    socket.onmessage = (event) => messages.push(JSON.parse(String(event.data)));
+    socket.onopen = () => socket.send(JSON.stringify({ type: "hello", credential }));
+    const next = async (match: (m: (typeof messages)[number]) => boolean) => {
+      for (let i = 0; i < 200; i++) {
+        const found = messages.find(match);
+        if (found) return found;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      throw new Error("no such message");
+    };
+    return { socket, next };
+  };
+
+  test("presence, updates, removal and two independent parties", async () => {
+    const one = await partyOfTwo();
+    const two = await partyOfTwo();
+    const host = listen(one.host.credential);
+    const guest = listen(one.guest.credential);
+    await host.next((m) => m.party?.members.every((x: { connected: boolean }) => x.connected));
+    await call("/party/remove", { memberId: one.guest.memberId }, one.host.credential);
+    assert.equal((await guest.next((m) => m.type === "end")).reason, "removed");
+    await host.next((m) => m.party?.removed.includes(one.guest.memberId));
+    assert.equal((await get(two.host.credential)).members.length, 2);
+    host.socket.close();
+  });
+});
+
+describe("clock rules", { skip: Boolean(external) }, () => {
+  const setup = () => {
+    let now = 1_000;
+    const parties = new Parties({}, () => now);
+    const host = parties.create("Alex", A);
+    const invite = parties.invite(parties.authenticate(host.credential, A));
+    const guest = parties.join({ invite: invite.invite, username: "Sam" }, A);
+    return { parties, host, guest, invite, pass: (ms: number) => (now += ms) };
+  };
+
+  test("an absent host hands over, a brief absence does not", () => {
+    const { parties, host, guest, pass } = setup();
+    const h = parties.authenticate(host.credential, A);
+    parties.connect(h);
+    parties.connect(parties.authenticate(guest.credential, A));
+    parties.disconnect(h.room.id, h.seat.id);
+    pass(parties.limits.hostAwayMs - 1);
+    parties.sweep();
+    assert.equal(parties.snapshot(h.room.id)!.host, host.memberId);
+    pass(2);
+    parties.sweep();
+    assert.equal(parties.snapshot(h.room.id)!.host, guest.memberId);
+  });
+
+  test("invites, handoffs, proofs and idle parties expire", () => {
+    const { parties, host, invite, pass } = setup();
+    const auth = parties.authenticate(host.credential, A);
+    parties.travel(auth, B);
+    const { handoff } = parties.handoff(auth, `${B}/`);
+    const { proof } = parties.proof(auth, A);
+    pass(parties.limits.proofMs);
+    assert.throws(() => parties.redeem(handoff, B), { code: "invalid_handoff" });
+    assert.deepEqual(parties.verify(proof, A), { valid: false });
+    pass(parties.limits.inviteMs);
+    assert.throws(() => parties.join({ invite: invite.invite }, A), { code: "invalid_invite" });
+    parties.sweep();
+    assert.equal(parties.size, 0);
+    assert.throws(() => parties.authenticate(host.credential, A), { code: "unauthorized" });
+  });
+});
+
+test("guessing invites is rate limited", { skip: Boolean(external) }, async () => {
+  const strict = await startServer({ port: 0, ratePerMinute: 3 });
+  const statuses = [];
+  for (let i = 0; i < 5; i++) {
+    statuses.push((await fetch(`${strict.url}/opp/v1/join`, { method: "POST", headers: { "content-type": "application/json" }, body: `{"code":"AAAAA${i}"}` })).status);
+  }
+  await strict.close();
+  assert.deepEqual(statuses, [404, 404, 404, 429, 429]);
+});
