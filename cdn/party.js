@@ -18,7 +18,7 @@ var S="/opp/v1";function x(a){return btoa(JSON.stringify(a)).replaceAll("+","-")
 :host(:not([position=corner])) .avatar { box-shadow:0 0 0 2px var(--party-bg); }
 :host([position=corner]) .avatars .count, :host([position=corner]) [data-top] { display:none !important; }
 :host(:not([position=corner])) [data-corner] { display:none !important; }
-:host(:not([position=corner])) [data-act=toggle] { margin-left:auto; border-color:transparent; }
+:host(:not([position=corner])) button[data-act=toggle] { margin-left:auto; border-color:transparent; }
 :host(:not([position=corner])) button { border-radius:999px; }
 :host(:not([position=corner])) .bar button, :host(:not([position=corner])) ::slotted(button[slot]) { min-height:32px; }
 :host(:not([position=corner])) .code { border:2px solid var(--party-accent); }
