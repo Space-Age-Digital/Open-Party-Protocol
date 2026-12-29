@@ -2,7 +2,7 @@
 
 ## 0.3.0 (unreleased)
 
-- Invite links are short: `#opp=ABC234`. Older long links still work.
+- Invite links are short: `#party=ABC234`. Older long links and `#opp=` still work.
 
 ## 0.2.0 (unreleased)
 

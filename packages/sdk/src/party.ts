@@ -11,7 +11,7 @@ import {
   type Proof,
   type ServerMessage,
   type Session,
-  decodeFragment,
+  findFragment,
   encodeFragment,
   inviteFragment,
   safeUrl,
@@ -98,16 +98,15 @@ const transient = (error: PartyError) => ["network", "server_error", "rate_limit
 // An invite or arrival is read the moment the SDK loads, before the game has a chance to rewrite its address.
 // It waits here, on the page, until something calls connect().
 const FRAGMENT = Symbol.for("open-party.fragment");
-const page = globalThis as unknown as Record<symbol, ReturnType<typeof decodeFragment> | undefined>;
+const page = globalThis as unknown as Record<symbol, NonNullable<ReturnType<typeof findFragment>>["data"] | undefined>;
 
 function capture() {
   if (typeof location === "undefined") return;
-  const params = location.hash.slice(1).split("&");
-  const mine = params.find((p) => p.startsWith(`${FRAGMENT_KEY}=`));
-  if (!mine) return;
-  const rest = params.filter((p) => p !== mine).join("&");
+  const found = findFragment(location.hash);
+  if (!found) return;
+  const rest = location.hash.slice(1).split("&").filter((p) => p !== found.param).join("&");
   history.replaceState(history.state, "", location.pathname + location.search + (rest ? `#${rest}` : ""));
-  page[FRAGMENT] = decodeFragment(mine.slice(FRAGMENT_KEY.length + 1));
+  page[FRAGMENT] = found.data;
 }
 capture();
 
@@ -254,8 +253,7 @@ export class Party {
 
   /** Join by invite link, or by short code on a given or configured server, then go to where the party is. */
   async join(invite: string, options: { username?: string; server?: string } = {}): Promise<void> {
-    const fragment = invite.includes("#") ? new URLSearchParams(invite.slice(invite.indexOf("#") + 1)).get(FRAGMENT_KEY) : null;
-    const data = fragment ? decodeFragment(fragment) : null;
+    const data = invite.includes("#") ? (findFragment(invite.slice(invite.indexOf("#")))?.data ?? null) : null;
     const server = this.#checkServer(data?.s ?? options.server ?? this.#options.server ?? this.#options.defaultServer);
     const secret = data && "i" in data ? { invite: data.i } : { code: data && "c" in data ? data.c : invite.trim().toUpperCase() };
     const current = this.#state?.id ?? this.#away?.partyId;

@@ -2,7 +2,7 @@
 //   OPP_SERVER=https://party.example.com node --test tests/protocol.ts   (rule and clock tests are skipped)
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { decodeFragment, inviteFragment } from "@open-party/sdk/protocol";
+import { decodeFragment, findFragment, inviteFragment } from "@open-party/sdk/protocol";
 import { verifyMember } from "@open-party/sdk/service";
 import { Parties, startServer } from "@open-party/server";
 
@@ -46,6 +46,12 @@ test("invite links are the short code, with the server only when it is not the p
   // Links made before this still work.
   const old = Buffer.from(JSON.stringify({ s: "https://party.example.com", i: "a-long-token" })).toString("base64url");
   assert.deepEqual(decodeFragment(old), { s: "https://party.example.com", i: "a-long-token" });
+});
+
+test("links say #party=, earlier #opp= ones still work, and a game's own party= is left alone", () => {
+  for (const hash of ["#party=ABC234", "#level=2&party=ABC234", "#opp=ABC234"]) assert.equal(findFragment(hash)?.data.s, "https://party.bigironbucket.com", hash);
+  assert.equal(findFragment("#party=red-team&x=1"), null);
+  assert.equal(findFragment("#party=1"), null);
 });
 
 describe("membership", () => {

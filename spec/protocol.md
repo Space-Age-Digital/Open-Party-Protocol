@@ -91,14 +91,16 @@ Clients MAY send `{"type":"ping"}`; the server replies `{"type":"pong"}`. Creden
 
 ## Browser handoff
 
-Context travels in the URL fragment as `opp=<value>`, alongside any other fragment parameters:
+Context travels in the URL fragment as `party=<value>`, alongside any other fragment parameters:
 
 - invite: `<code>` or `<code>@<server>`, where `<code>` is the six-character invite code and `<server>` is the server base URL without `https://`. A bare code refers to the public server, `https://party.bigironbucket.com`; a party on any other server MUST include `@<server>`.
 - arrival: base64url of `{ "s": <server base URL>, "h": <handoff>, "n": <destination seq> }`
 
 Clients SHOULD also accept the earlier invite form, base64url of `{ "s": <server base URL>, "i": <invite> }`.
 
-A client MUST remove `opp` from the address bar (without adding history) before doing anything else, and MUST NOT put a credential in a URL.
+Clients SHOULD also read the earlier name, `opp`. A `party` parameter whose value is neither form below is the page's own and MUST be left alone.
+
+A client MUST remove its parameter from the address bar (without adding history) before doing anything else, and MUST NOT put a credential in a URL.
 
 A client SHOULD send its page as `url` when creating a party.
 

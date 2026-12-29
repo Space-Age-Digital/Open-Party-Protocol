@@ -200,7 +200,7 @@ test("the CDN script uses the public server unless the page names another", asyn
   assert.equal(publicServer.parties.size, 1);
   // On the public server the link is just the code, and it works.
   const link = await plain.evaluate(async () => (await (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.invite()).url);
-  assert.match(link, /#opp=[A-Z2-9]{6}$/);
+  assert.match(link, /#party=[A-Z2-9]{6}$/);
   const friend = await person();
   await friend.goto(link);
   await members(friend, 2);
