@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Branded bar (example)</title>
 <style>
-  body{font:16px system-ui;margin:24px}
+  body{font:16px system-ui;margin:24px;padding-top:var(--party-bar,0px)}
   /* Branding is plain CSS. */
   party-bar{--party-bg:#1d1b2e;--party-fg:#fff;--party-border:#4a4675;--party-accent:#ffe84d;--party-radius:20px;--party-avatar-size:40px}
   party-bar::part(bar){border-width:2px}
@@ -12,13 +12,13 @@
 <p>Any site can start a party and take it somewhere.</p>
 
 <script type="module" src="{{PARTY}}/party.js"></script>
-<party-bar server="{{PARTY}}" servers="{{ACCEPT}}" position="top">
+<party-bar server="{{PARTY}}" servers="{{ACCEPT}}">
   <strong slot="logo">★ Arcade</strong>
   <button slot="actions" data-go="{{arena}}">Arena</button>
   <button slot="actions" data-go="{{trivia}}">Trivia</button>
   <button slot="menu" id="pick">Pick a game for us</button>
 </party-bar>
-<p style="margin-top:80px"><a href="/headless">Same party, our own interface</a></p>
+<p><a href="/headless">Same party, our own interface</a></p>
 
 <script type="module">
   import { connect } from "{{PARTY}}/party.js";

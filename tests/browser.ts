@@ -33,7 +33,8 @@ const menu = async (page: Page) => {
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
 };
 const inviteLink = async (page: Page) => {
-  await bar(page).getByRole("button", { name: "Copy invite link" }).click();
+  await menu(page);
+  await bar(page).getByRole("button", { name: "Copy invite link", exact: true }).click();
   const link = bar(page).locator("[data-link]");
   await link.waitFor();
   const value = await link.inputValue();

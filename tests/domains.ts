@@ -129,9 +129,10 @@ test("start in a game, join three ways, travel, recover", async () => {
   await host.goto(`${HUB}?room=WXYZ`);
   assert.equal(await code(host).textContent(), "WXYZ");
   await host.evaluate(() => Object.assign(window, { stillHere: true }));
+  await menu(host); // with a room code showing, starting a party is in the menu
   await bar(host).getByRole("button", { name: "Start a party" }).tap();
   await members(host, 1);
-  const partyCode = (await code(host).textContent())!;
+  const partyCode = (await code(host).textContent())!.replace("Party ", "");
   assert.match(partyCode, /^[A-Z2-9]{6}$/);
   assert.equal(await host.evaluate(() => (window as unknown as { stillHere: boolean }).stillHere), true, "no reload");
   const box = (await bar(host).locator("[part=bar]").boundingBox())!;
@@ -140,7 +141,7 @@ test("start in a game, join three ways, travel, recover", async () => {
   // By code, typed on another site.
   const typed = await person();
   await typed.goto(ARENA);
-  await bar(typed).getByRole("button", { name: "Join" }).tap();
+  await menu(typed); // the top bar keeps "Join" in its menu
   await bar(typed).getByRole("textbox", { name: "Invite code or link" }).fill(partyCode.toLowerCase());
   await bar(typed).locator("[data-join] button").tap();
   await typed.waitForURL(`${HUB}?room=WXYZ`);

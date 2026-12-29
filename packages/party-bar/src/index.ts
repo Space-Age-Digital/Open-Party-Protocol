@@ -1,5 +1,16 @@
 import { type Member, Party } from "@open-party/sdk";
 
+// "crown" (fill) from Phosphor Icons, MIT License, (c) 2023 Phosphor Icons. https://phosphoricons.com
+const CROWN = "M248,80a28,28,0,1,0-51.12,15.77l-26.79,33L146,73.4a28,28,0,1,0-36.06,0L85.91,128.74l-26.79-33a28,28,0,1,0-26.6,12L47,194.63A16,16,0,0,0,62.78,208H193.22A16,16,0,0,0,209,194.63l14.47-86.85A28,28,0,0,0,248,80ZM128,40a12,12,0,1,1-12,12A12,12,0,0,1,128,40ZM24,80A12,12,0,1,1,36,92,12,12,0,0,1,24,80ZM220,92a12,12,0,1,1,12-12A12,12,0,0,1,220,92Z";
+const crown = () => {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  for (const [name, value] of Object.entries({ class: "crown", part: "crown", viewBox: "0 0 256 256", fill: "currentColor", "aria-hidden": "true" })) svg.setAttribute(name, value);
+  svg.append(document.createElementNS(ns, "path"));
+  svg.firstElementChild!.setAttribute("d", CROWN);
+  return svg;
+};
+
 export interface MemberAction {
   id: string;
   label: string | ((member: Member) => string);
@@ -16,7 +27,20 @@ const CSS = `
   --party-radius:14px; --party-gap:8px; --party-avatar-size:36px; --party-font:system-ui,sans-serif; --party-offset:12px; --party-z:2147483000;
   position:fixed; left:var(--party-offset); bottom:var(--party-offset); z-index:var(--party-z); max-width:calc(100vw - 2*var(--party-offset));
   font-family:var(--party-font); font-size:14px; color:var(--party-fg); }
-:host([position=top]) { top:var(--party-offset); bottom:auto; }
+/* Default: a bar across the top. The page leaves room for it with var(--party-bar). */
+:host(:not([position=corner]):not([position=static])) { left:0; right:0; top:0; bottom:auto; max-width:none; }
+:host(:not([position=corner]):not([position=static])) .bar { box-sizing:border-box; height:var(--party-height, 51px); border-width:0 0 1px; border-radius:0; box-shadow:none; padding:0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); gap:10px; }
+@media (max-width:600px) { :host(:not([position=corner]):not([position=static])) .bar { height:var(--party-height, 41px); gap:var(--party-gap); } }
+:host(:not([position=corner])) .avatars { overflow:visible; padding:0; gap:0; cursor:pointer; --party-avatar-size:31px; }
+:host(:not([position=corner])) .avatars li + li { margin-left:-10px; }
+:host(:not([position=corner])) .avatars li:nth-child(n+4):not(.count) { display:none; }
+:host(:not([position=corner])) .avatar { box-shadow:0 0 0 2px var(--party-bg); }
+:host([position=corner]) .avatars .count, :host([position=corner]) [data-top] { display:none !important; }
+:host(:not([position=corner])) [data-corner] { display:none !important; }
+:host(:not([position=corner])) [data-act=toggle] { margin-left:auto; border-color:transparent; }
+:host(:not([position=corner])) button { border-radius:999px; }
+:host(:not([position=corner])) .bar button, :host(:not([position=corner])) ::slotted(button[slot]) { min-height:32px; }
+:host(:not([position=corner])) .code { border:2px solid var(--party-accent); }
 :host([position=static]) { position:relative; display:block; left:auto; bottom:auto; max-width:100%; }
 :host([theme=dark]) { --party-bg:#22262e; --party-fg:#f2f4f7; --party-muted:#a7afba; --party-border:#3b424d; --party-accent:#8ab4ff; }
 [hidden] { display:none !important; }
@@ -25,13 +49,14 @@ const CSS = `
 .avatars { display:flex; gap:4px; overflow-x:auto; min-width:0; list-style:none; margin:0; padding:6px 2px 2px; }
 .avatar { position:relative; flex:none; width:var(--party-avatar-size); height:var(--party-avatar-size); border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:600; }
 .avatar.away { opacity:.45; }
-.crown { position:absolute; top:-8px; right:-4px; font-size:13px; line-height:1; }
+.crown { position:absolute; top:-6px; right:-5px; box-sizing:border-box; width:17px; height:17px; padding:2px; border-radius:50%; background:var(--party-crown, #ffc62b); color:#1c1500; box-shadow:0 0 0 1.5px var(--party-bg); }
 button { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:calc(var(--party-radius) - 6px); min-height:36px; min-width:36px; padding:0 10px; white-space:nowrap; cursor:pointer; transition:background .15s; }
 button:hover { background:color-mix(in srgb, var(--party-fg) 10%, transparent); }
 :focus-visible { outline:2px solid var(--party-accent); outline-offset:2px; }
 input { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:8px; min-height:34px; padding:0 8px; min-width:0; width:100%; }
 .panel { position:absolute; bottom:calc(100% + 8px); left:0; width:min(320px, calc(100vw - 2*var(--party-offset))); max-height:60vh; overflow:auto; padding:12px; box-sizing:border-box; display:grid; gap:10px; }
-:host([position=top]) .panel, :host([position=static]) .panel { top:calc(100% + 8px); bottom:auto; }
+:host(:not([position=corner])) .panel { top:calc(100% + 8px); bottom:auto; left:auto; right:8px; }
+:host([position=static]) .panel { right:auto; left:0; }
 .rows { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
 .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .name { flex:1 1 150px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -51,16 +76,18 @@ const HTML = `
 <div class="bar" part="bar" role="group" aria-label="Party">
   <slot name="logo"></slot>
   <span data-out><button data-act="start" part="button">Start a party</button></span>
-  <span data-out><button data-act="have-code" part="button">Join</button></span>
+  <span data-out data-corner><button data-act="have-code" part="button">Join</button></span>
   <button class="code" data-act="copy-code" data-hide="code" part="button code" hidden></button>
-  <ul class="avatars" data-in part="members" aria-label="Party members"></ul>
-  <button data-in data-act="invite" data-hide="invite" part="button" aria-label="Copy invite link" title="Invite friends">+</button>
+  <ul class="avatars" data-in data-act="toggle" part="members" aria-label="Party members"></ul>
+  <button data-corner data-in data-act="invite" data-hide="invite" part="button" aria-label="Copy invite link" title="Invite friends">+</button>
   <button data-act="follow" part="button" hidden>Rejoin party</button>
   <slot name="actions"></slot>
-  <button data-in data-act="toggle" part="button" aria-expanded="false" aria-label="Party menu">⋯</button>
+  <button data-act="toggle" part="button" aria-expanded="false" aria-label="Party menu">⋯</button>
 </div>
 <div class="panel" part="panel" hidden role="dialog" aria-label="Party menu">
   <p class="note" data-status></p>
+  <span data-top data-in><button data-act="invite" data-hide="invite" part="button">Copy invite link</button></span>
+  <button data-act="start" data-start part="button" hidden>Start a party</button>
   <form class="line" data-join data-out><input name="code" aria-label="Invite code or link" placeholder="Invite code or link" autocomplete="off" required><button>Join</button></form>
   <form class="line" data-rename data-in><input name="username" aria-label="Your name" maxlength="24" required><button>Rename</button></form>
   <ul class="rows" data-in data-rows></ul>
@@ -77,10 +104,11 @@ const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 /**
  * <party-bar server="https://party.example.com">. Built only on the public SDK.
  * Slots: logo, actions, menu, and member-<id> (laid over that member's avatar).
- * Attributes: room-code and room-link (your game's own room, shown until a party exists), server, servers (party servers this site accepts), theme="dark", position="top|static", hide="invite code leave reset".
+ * Position: a bar across the top (default), position="corner" for a small overlay, or "static" to place it yourself.
+ * Attributes: room-code and room-link (your game's own room, shown until a party exists), server, servers (party servers this site accepts), theme="dark", hide="invite code leave reset".
  */
 export class PartyBar extends Base {
-  static observedAttributes = ["room-code", "room-link", "hide"];
+  static observedAttributes = ["room-code", "room-link", "hide", "position"];
   party: Party | null = null;
   #actions = new Map<string, MemberAction>();
   #stop: Array<() => void> = [];
@@ -102,11 +130,22 @@ export class PartyBar extends Base {
     this.#render();
   }
 
-  attributeChangedCallback() {
+  attributeChangedCallback(name: string) {
+    if (name === "position" && this.#root) this.#reserve();
     this.#render();
   }
 
+  #small = globalThis.matchMedia?.("(max-width: 600px)");
+  #reserve = () => {
+    const top = this.isConnected && !["corner", "static"].includes(this.getAttribute("position") ?? "");
+    const root = document.documentElement.style;
+    if (top) root.setProperty("--party-bar", `${this.shadowRoot?.querySelector<HTMLElement>(".bar")?.offsetHeight || (this.#small?.matches ? 41 : 51)}px`);
+    else root.removeProperty("--party-bar");
+  };
+
   connectedCallback() {
+    this.#small?.addEventListener("change", this.#reserve);
+    queueMicrotask(this.#reserve);
     if (!this.#root) {
       this.#root = this.attachShadow({ mode: "open" });
       this.#root.innerHTML = `<style>${CSS}</style>${HTML}`;
@@ -143,6 +182,8 @@ export class PartyBar extends Base {
   }
 
   disconnectedCallback() {
+    this.#small?.removeEventListener("change", this.#reserve);
+    document.documentElement.style.removeProperty("--party-bar");
     for (const stop of this.#stop) stop();
     this.#stop = [];
   }
@@ -181,7 +222,7 @@ export class PartyBar extends Base {
   }
 
   async #click(event: Event) {
-    const button = (event.target as Element).closest?.<HTMLButtonElement>("button[data-act]");
+    const button = (event.target as Element).closest?.<HTMLElement>("[data-act]");
     const party = this.party;
     if (!button || !party) return;
     const { act, member: id } = button.dataset;
@@ -201,7 +242,7 @@ export class PartyBar extends Base {
     });
   }
 
-  async #copyInvite(party: Party) {
+  async #copyInvite(party: Party, show = true) {
     const invite = party.invite();
     // Safari only allows copying straight from the tap, so hand the clipboard a promise of the link.
     let copied = false;
@@ -212,25 +253,33 @@ export class PartyBar extends Base {
       // Shown below to copy by hand.
     }
     const { url, code } = await invite;
+    if (copied && !show) return true;
     const link = this.#find<HTMLInputElement>("[data-link]");
     link.value = url;
     link.hidden = false;
     this.#open(true);
     if (!copied) link.select();
     this.#error = copied ? `Invite link copied. Code: ${code}` : `Copy this link, or share the code ${code}`;
+    return copied;
   }
 
-  /** The party code once there is a party; before that, the game's own room. */
+  /** Copies the invite link once there is a party; before that, a link to the game's own room. */
   async #copyCode(party: Party) {
-    const roomCode = this.getAttribute("room-code");
-    const text = party.state?.code ?? this.getAttribute("room-link") ?? roomCode;
+    const chip = this.#find('[data-act="copy-code"]');
+    const done = () => {
+      this.#announce("Copied");
+      chip.textContent = "Copied!";
+      setTimeout(() => this.#render(), 1500);
+    };
+    if (party.inParty) {
+      if (await this.#copyInvite(party, false)) done();
+      return;
+    }
+    const text = this.getAttribute("room-link") ?? this.getAttribute("room-code");
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      this.#announce("Copied");
-      const chip = this.#find('[data-act="copy-code"]');
-      chip.textContent = "Copied ✓";
-      setTimeout(() => this.#render(), 1200);
+      done();
     } catch {
       this.#error = `Copy this: ${text}`;
       this.#open(true);
@@ -267,9 +316,15 @@ export class PartyBar extends Base {
     const code = this.#find('[data-act="copy-code"]');
     const shown = party.state?.code ?? this.getAttribute("room-code");
     code.hidden = !shown || hidden.includes("code");
-    code.textContent = shown;
-    code.setAttribute("aria-label", `Copy ${inParty ? "party" : "room"} code ${shown}`);
-    code.title = inParty ? "Party code (tap to copy)" : "Room code (tap to copy)";
+    code.replaceChildren(...(inParty ? ["Party "] : []), Object.assign(document.createElement("strong"), { textContent: shown }));
+    code.setAttribute("aria-label", inParty ? `Copy invite link for party ${shown}` : `Copy link to room ${shown}`);
+    code.title = inParty ? "Copy the party link" : "Copy a link to this room";
+    // A game with its own room code shows that instead; starting a party is then in the menu.
+    const start = this.#find('[data-act="start"]');
+    const panelStart = this.#find('[data-start]');
+    const own = !inParty && !code.hidden && this.getAttribute("position") !== "corner";
+    start.hidden = own;
+    panelStart.hidden = !own;
     const offline = inParty && !party.connected;
     const moved = party.elsewhere ? "Your party has moved on." : "";
     this.#find("[data-status]").textContent = this.#error || party.travelError?.message || (offline ? "Reconnecting…" : moved);
@@ -286,7 +341,7 @@ export class PartyBar extends Base {
       const node = el("span", { className: `avatar${m.connected ? "" : " away"}`, textContent: initial(m.username), title: `${m.username}${m.host ? " (host)" : ""}${m.connected ? "" : " (away)"}` });
       node.style.background = colorFor(m.id);
       node.setAttribute("part", "avatar");
-      if (m.host) node.append(el("span", { className: "crown", textContent: "👑", ariaHidden: "true" }));
+      if (m.host) node.append(crown());
       if (decorate) node.append(el("slot", { name: `member-${m.id}` }));
       return node;
     };
@@ -297,6 +352,11 @@ export class PartyBar extends Base {
         return item;
       }),
     );
+    if (party.members.length > 3) {
+      const count = el("span", { className: "avatar", textContent: String(party.members.length), ariaHidden: "true" });
+      count.style.background = "#5b626b";
+      this.#find(".avatars").append(el("li", { className: "count" }, count));
+    }
     const button = (label: string, act: string, m: Member, action = "") => {
       const node = el("button", { type: "button", textContent: label, ariaLabel: `${label}: ${m.username}` });
       Object.assign(node.dataset, { act, member: m.id, action, key: `${act}:${action}:${m.id}` });

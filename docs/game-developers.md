@@ -32,7 +32,7 @@ A code only works on the party server it came from. A link works anywhere that a
 
 ## Room codes
 
-`<party-bar room-code="WXYZ" room-link="https://…">` shows your room's code until a party exists; tapping copies the link, or the code. In a party the same spot shows the party code. Hide it with `hide="code"`.
+`<party-bar room-code="WXYZ" room-link="https://…">` shows your room's code until a party exists; tapping copies the link. In a party the same spot shows the party code, and tapping copies the invite link. Hide it with `hide="code"`.
 
 ## Events
 
