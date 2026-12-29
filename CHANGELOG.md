@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Invite links are short: `#opp=ABC234`. Older long links still work.
+
 ## 0.2.0 (unreleased)
 
 - A party starts at the page that creates it; code, link and `join()` all go to the destination.

@@ -24,7 +24,7 @@ Multiplayer games, however, have a particular problem. Independently hosted game
 
 Open Party Protocol originated from a practical need at [FriendSlop.lol](https://friendslop.lol), where we want players to remain together as they move between our multiplayer games. Rather than build another proprietary party system, it makes more sense to open it up to other developers.
 
-The project includes a lightweight SDK and a customizable party bar that can be added to an existing browser game with a single script. Once the CDN is live, you can hand the integration documentation to your coding agent and make your game part of an interoperable network of independently hosted multiplayer games.
+The project includes a lightweight SDK and a customizable party bar that can be added to an existing browser game with a single script. With the CDN, you can hand the integration documentation to your coding agent and make your game part of an interoperable network of independently hosted multiplayer games.
 
 Much like the webrings of the early internet, compatible games can share audiences without giving up ownership of their distribution. Anyone can operate a party server, extend the party bar or build entirely new services around the protocol.
 
