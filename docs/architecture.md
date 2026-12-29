@@ -67,4 +67,4 @@ Travel only where you trust, as with any link.
 
 ## Not yet done
 
-Publishing npm packages, a security review by someone else, screen reader testing by hand, testing on physical phones, and testing on deployed public domains. Automated tests use separate `.test` domains over HTTPS through a local proxy, with emulated phones (Chromium, and WebKit in CI).
+Publishing npm packages, tagged releases, a security review by someone else, screen reader testing by hand, and wider testing on physical phones. Automated tests use separate `.test` domains over HTTPS through a local proxy, with emulated phones (Chromium, and WebKit in CI). The public server has had a two-player smoke test from youfell.io.

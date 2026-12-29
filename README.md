@@ -4,6 +4,16 @@
 
 An open protocol, SDK and party bar that keep a group of friends together as they move between independently hosted multiplayer games. The party is the group; the game is wherever they are. *(Working name.)*
 
+```mermaid
+flowchart LR
+  subgraph party["One party: Alex, Sam, Jamie, Chris"]
+    direction LR
+    hub["A game catalogue"] -- travel --> arena["An arena game"] -- travel --> trivia["A trivia game"]
+  end
+```
+
+Different websites. Different games. Same party.
+
 ## Why are we doing this?
 
 AI is rapidly lowering the barriers to game development. Over the coming years, an enormous number of games will be made by individuals and small teams. As games become more abundant, access to players and their attention becomes increasingly valuable.
@@ -23,16 +33,16 @@ FriendSlop is a participant in this network, not a prerequisite for it.
 ## Add a party bar
 
 ```html
-<script type="module" src="CDN/party.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@5199075a5751cfb600a4b1401bfbcc3a28de4d76/cdn/party.js"></script>
 <party-bar></party-bar>
 ```
 
-`CDN` is a pinned release, `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<tag or commit>/cdn`. It uses the public party server, `https://party.bigironbucket.com` (not live yet). To use your own ([how](docs/server-operators.md)), write `<party-bar server="https://party.example.com">` or `connect({ server })`. Players can now start a party, invite friends and travel together. The bar sits across the top of the page; leave room for it with `var(--party-bar)`, or set `layout="overlay"` for a small box in a corner. Colors, logo, title, avatars and words are [options](docs/custom-interfaces.md).
+The script is pinned to one commit, so it never changes under you. It uses the public party server, `https://party.bigironbucket.com`, which is there for testing, with no uptime promise. To use your own ([how](docs/server-operators.md)), write `<party-bar server="https://party.example.com">` or `connect({ server })`. Players can now start a party, invite friends and travel together. The bar sits across the top of the page; leave room for it with `var(--party-bar)`, or set `layout="overlay"` for a small box in a corner. Colors, logo, title, avatars and words are [options](docs/custom-interfaces.md).
 
 ## Connect your game
 
 ```js
-import { connect } from "CDN/party.js";
+import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@5199075a5751cfb600a4b1401bfbcc3a28de4d76/cdn/party.js";
 
 const party = await connect();
 party.on("connect", ({ group, member }) => joinRoom(group.id, member.username));
@@ -56,10 +66,77 @@ If the room must be private, [check membership on your server](docs/game-develop
   <button slot="actions" id="go">Next game</button>
 </party-bar>
 <script type="module">
-  import { connect } from "CDN/party.js";
+  import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@5199075a5751cfb600a4b1401bfbcc3a28de4d76/cdn/party.js";
   const party = await connect();
   go.onclick = () => party.travel("https://another-game.com");
 </script>
+```
+
+## How it works
+
+The protocol manages the group of friends. It does not know how your game works.
+
+### The pieces
+
+```mermaid
+flowchart BT
+  server["Party server<br>(self-hostable)"] --- protocol["Open Party Protocol"]
+  sdk["Headless SDK"] --> protocol
+  bar["Party bar"] --> sdk
+  addon["Extensions<br>voice, voting, ..."] --> sdk
+  custom["Your own interface"] --> sdk
+  games["Games and sites"] --> bar
+```
+
+The bar is built on the SDK, so you can replace it entirely. Voice and voting are examples of what others could build; they are not included.
+
+### No central service
+
+```mermaid
+flowchart TB
+  a[("Party server A<br>Alex, Sam, Jamie")]
+  b[("Party server B<br>Max, Tia, Ray")]
+  a --- one["Game one"]
+  a --- two["Game two"]
+  b --- one
+  b --- two
+```
+
+A party stays on the server that created it, wherever it goes. Servers never talk to each other, and each game chooses which servers it accepts.
+
+### Travelling together
+
+```mermaid
+sequenceDiagram
+  participant H as Host
+  participant S as Party server
+  participant M as Other members
+  participant G as Next game
+  H->>S: travel to the next game
+  S-->>H: new destination
+  S-->>M: new destination
+  Note over H,M: each browser asks for its own one-use handoff
+  H->>S: request handoff
+  M->>S: request handoff
+  H->>G: open the game with it
+  M->>G: open the game with it
+  G->>S: redeem (done by the SDK)
+  S-->>G: the same party, the same members
+  Note over G: the game decides how to put them together
+```
+
+### A friend joins
+
+```mermaid
+flowchart TB
+  join["Friend joins"] --> update["Server updates the party"] --> sdk["Every SDK gets the new state"]
+  sdk --> bar["Party bar updates by itself"]
+  sdk --> handler{"Does the game handle it?"}
+  handler -- "yes" --> choose["Let them in now, next round, or as a spectator"]
+  handler -- "no" --> fine["Nothing else needed"]
+  choose --> ok["The party carries on"]
+  fine --> ok
+  bar --> ok
 ```
 
 ## Try the demo
