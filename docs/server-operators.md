@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-Docker, from the `open-party` folder:
+Docker:
 
 ```bash
 docker build -t open-party .
