@@ -36,7 +36,7 @@ var H="/opp/v1";function R(a){return btoa(JSON.stringify(a)).replaceAll("+","-")
 .avatar { position:relative; flex:none; width:var(--party-avatar-size); height:var(--party-avatar-size); border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:600; }
 .avatar img { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; object-fit:cover; }
 .avatar.away { opacity:.45; }
-.crown { z-index:2; position:absolute; top:-6px; right:-5px; box-sizing:border-box; width:17px; height:17px; padding:2px; border-radius:50%; background:var(--party-crown, #ffc62b); color:#1c1500; box-shadow:0 0 0 1.5px var(--party-bg); }
+.crown { z-index:2; position:absolute; top:-5px; right:-4px; box-sizing:border-box; width:15px; height:15px; padding:2px; border-radius:50%; background:var(--party-crown, #ffc62b); color:#1c1500; box-shadow:0 0 0 1.5px var(--party-bg); }
 
 button, ::slotted(button[slot]), .link { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:999px; min-height:32px; padding:0 10px; white-space:nowrap; cursor:pointer; transition:background .15s; }
 button { min-width:32px; }
