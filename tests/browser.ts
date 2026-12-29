@@ -191,7 +191,7 @@ test("the common things are options: place, words, pictures, buttons and host fi
   await bar(host).getByRole("button", { name: /^More:/ }).last().click();
   assert.deepEqual(await rows(), before);
   assert.ok((await bar(host).locator(".drop").boundingBox())!.width < 200);
-  await bar(host).locator(".panel [data-status]").click({ force: true });
+  await bar(host).locator(".panel").click({ position: { x: 4, y: 4 } });
   await bar(host).locator(".drop").waitFor({ state: "detached" });
   await bar(host).getByRole("button", { name: /^More:/ }).last().click();
   await bar(host).getByRole("button", { name: /^Make host:/ }).click();
