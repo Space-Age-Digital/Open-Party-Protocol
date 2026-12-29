@@ -24,10 +24,10 @@ FriendSlop is a participant in this network, not a prerequisite for it.
 
 ```html
 <script type="module" src="CDN/party.js"></script>
-<party-bar server="https://party.example.com"></party-bar>
+<party-bar></party-bar>
 ```
 
-`CDN` is a pinned release, `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<tag or commit>/cdn`. `server` is any party server ([run your own](docs/server-operators.md)). Players can now start a party, invite friends and travel together.
+`CDN` is a pinned release, `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<tag or commit>/cdn`. It uses the public party server, `https://party.friendslop.lol` (not live yet). To use your own ([how](docs/server-operators.md)), write `<party-bar server="https://party.example.com">` or `connect({ server })`. Players can now start a party, invite friends and travel together.
 
 ## Connect your game
 

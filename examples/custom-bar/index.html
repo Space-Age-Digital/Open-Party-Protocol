@@ -22,7 +22,7 @@
 
 <script type="module">
   import { connect } from "{{PARTY}}/party.js";
-  const party = await connect();
+  const party = await connect({ server: "{{PARTY}}" });
   const go = (url) => party.travel(url).catch((e) => alert(e.message));
   for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("click", () => go(b.dataset.go));
   pick.addEventListener("click", () => go(Math.random() < 0.5 ? "{{arena}}" : "{{trivia}}"));

@@ -9,6 +9,7 @@ import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { PUBLIC_SERVER } from "@open-party/sdk/public-server";
 import { startServer } from "@open-party/server";
 import { type Browser, chromium, devices, type Page, webkit } from "playwright";
 import { arena } from "../examples/arena/server.ts";
@@ -24,6 +25,7 @@ const HUB = "https://www.opp-catalogue.test/";
 const CDN = "https://cdn.opp-files.test";
 
 let browser: Browser;
+let publicServer: Awaited<ReturnType<typeof startServer>>;
 const closers: Array<() => unknown> = [];
 
 before(async () => {
@@ -33,6 +35,7 @@ before(async () => {
   rmSync(dir, { recursive: true });
 
   const party = await startServer({ port: 0, ratePerMinute: 1000 });
+  publicServer = await startServer({ port: 0, ratePerMinute: 1000 });
   const links = { arena: ARENA, trivia: TRIVIA };
   const config = (port: number, origin: string) => ({ port, origin: origin.replace(/\/$/, ""), party: PARTY, accept: [PARTY], links });
   // The trivia server is in Node, which cannot see the proxy's names.
@@ -49,6 +52,7 @@ before(async () => {
     [new URL(TRIVIA).host]: 7802,
     [new URL(HUB).host]: 7803,
     [new URL(CDN).host]: 7804,
+    [new URL(PUBLIC_SERVER).host]: publicServer.port, // stands in for the real one
   };
 
   // TLS terminates here and passes plain HTTP (and WebSocket upgrades) to the right service.
@@ -96,6 +100,7 @@ before(async () => {
     },
     ...sites.map((s) => () => s.close()),
     () => party.close(),
+    () => publicServer.close(),
   );
 });
 after(async () => {
@@ -173,6 +178,22 @@ test("start in a game, join three ways, travel, recover", async () => {
   await bar(host).getByRole("button", { name: "Rejoin party" }).tap();
   await host.waitForURL(TRIVIA);
   await members(host, 4);
+});
+
+test("the CDN script uses the public server unless the page names another", async () => {
+  const plain = await person();
+  await plain.goto(`${HUB}?cdn&server=none`);
+  await bar(plain).getByRole("button", { name: "Start a party" }).tap();
+  await members(plain, 1);
+  assert.equal(publicServer.parties.size, 1);
+
+  // The bar names no server, the game's own code does, later: the game's choice wins.
+  const own = await person();
+  await own.goto(`${HUB}?cdn&server=code`);
+  await own.waitForFunction(() => document.documentElement.dataset.ready);
+  await bar(own).getByRole("button", { name: "Start a party" }).tap();
+  await members(own, 1);
+  assert.equal(publicServer.parties.size, 1);
 });
 
 test("the script from a separate CDN domain, in a game that grabs the keyboard", async () => {

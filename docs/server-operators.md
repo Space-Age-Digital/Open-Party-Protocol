@@ -32,6 +32,8 @@ npx wrangler deploy --config packages/server/wrangler.jsonc
 
 This is one SQLite-backed Durable Object that hibernates: no cost while idle, and testing traffic fits the free plan. Parties survive restarts. `npx wrangler delete --config packages/server/wrangler.jsonc` turns it off. Set `RATE_PER_MINUTE` as a variable to change the limit. It does not serve the scripts; load those from a CDN.
 
+The script-tag builds default to the public server, so point pages at yours with `<party-bar server="…">` or `connect({ server })`, wherever you load the script from.
+
 The Node server serves the protocol, `/party.js` and `/sdk.js` on one port. Put it behind a proxy that adds HTTPS and passes WebSockets; browsers only accept `http` on localhost.
 
 | Variable | Default | Meaning |

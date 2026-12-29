@@ -19,6 +19,8 @@ import {
 export interface PartyOptions {
   /** Party server to start parties on. Parties you are invited to bring their own. */
   server?: string;
+  /** Used only if nothing on the page names a `server`. The script-tag builds set this to the public server. */
+  defaultServer?: string;
   /** Name to use when joining through a link. A guest name is made up otherwise. */
   username?: string;
   /** Party servers this site accepts, as origins. Default: any https server. */
@@ -174,7 +176,7 @@ export class Party {
     return this.#online;
   }
   get server() {
-    return this.#saved?.server ?? this.#options.server ?? null;
+    return this.#saved?.server ?? this.#options.server ?? this.#options.defaultServer ?? null;
   }
 
   // ---- events ------------------------------------------------------------------------------------------
@@ -216,7 +218,7 @@ export class Party {
   // ---- operations --------------------------------------------------------------------------------------
 
   async create(options: { username?: string; server?: string; destination?: string } = {}): Promise<void> {
-    const server = this.#checkServer(options.server ?? this.#options.server);
+    const server = this.#checkServer(options.server ?? this.#options.server ?? this.#options.defaultServer);
     if (this.inParty) await this.leave();
     // The party starts where its creator is, so friends who join are sent to them. No reload needed.
     const wanted = options.destination ?? this.#options.destination;
@@ -230,7 +232,7 @@ export class Party {
   async join(invite: string, options: { username?: string; server?: string } = {}): Promise<void> {
     const fragment = invite.includes("#") ? new URLSearchParams(invite.slice(invite.indexOf("#") + 1)).get(FRAGMENT_KEY) : null;
     const data = fragment ? decodeFragment(fragment) : null;
-    const server = this.#checkServer(data?.s ?? options.server ?? this.#options.server);
+    const server = this.#checkServer(data?.s ?? options.server ?? this.#options.server ?? this.#options.defaultServer);
     const secret = data && "i" in data ? { invite: data.i } : { code: invite.trim().toUpperCase() };
     const current = this.#state?.id ?? this.#away?.partyId;
     if (current && this.#saved?.server === server) {

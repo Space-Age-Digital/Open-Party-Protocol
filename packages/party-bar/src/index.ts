@@ -124,7 +124,7 @@ export class PartyBar extends Base {
     }
     const servers = this.getAttribute("servers")?.split(/\s+/).filter(Boolean);
     const destination = this.getAttribute("destination") ?? undefined;
-    void Party.connect({ server: this.getAttribute("server") ?? this.defaultServer, servers, destination }).then((party) => {
+    void Party.connect({ server: this.getAttribute("server") ?? undefined, defaultServer: this.defaultServer, servers, destination }).then((party) => {
       if (!this.isConnected) return;
       this.party = party;
       this.#stop = [
@@ -147,7 +147,7 @@ export class PartyBar extends Base {
     this.#stop = [];
   }
 
-  /** Set by the script-tag build to the server that served it. */
+  /** Set by the script-tag build to the public party server. */
   defaultServer: string | undefined;
 
   #find<T extends HTMLElement = HTMLElement>(selector: string) {
