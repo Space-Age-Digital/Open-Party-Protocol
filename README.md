@@ -33,7 +33,7 @@ FriendSlop is a participant in this network, not a prerequisite for it.
 ## Add a party bar
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@f06e389adfdd2e44e1b40f13ada4a417d662a8a0/cdn/party.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@2bdfb76c78f3309192f0a3aa420f80f23596eff2/cdn/party.js"></script>
 <party-bar></party-bar>
 ```
 
@@ -42,7 +42,7 @@ The script is pinned to one commit, so it never changes under you. It uses the p
 ## Connect your game
 
 ```js
-import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@f06e389adfdd2e44e1b40f13ada4a417d662a8a0/cdn/party.js";
+import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@2bdfb76c78f3309192f0a3aa420f80f23596eff2/cdn/party.js";
 
 const party = await connect();
 party.on("connect", ({ group, member }) => joinRoom(group.id, member.username));
@@ -66,7 +66,7 @@ If the room must be private, [check membership on your server](docs/game-develop
   <button slot="actions" id="go">Next game</button>
 </party-bar>
 <script type="module">
-  import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@f06e389adfdd2e44e1b40f13ada4a417d662a8a0/cdn/party.js";
+  import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@2bdfb76c78f3309192f0a3aa420f80f23596eff2/cdn/party.js";
   const party = await connect();
   go.onclick = () => party.travel("https://another-game.com");
 </script>
