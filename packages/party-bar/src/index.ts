@@ -489,7 +489,7 @@ export class PartyBar extends Base {
 
   /** Anything that moves the button, or a tap elsewhere, closes the dropdown. */
   #dismiss = (event?: Event) => {
-    if (!this.#expanded || (event && event.composedPath().some((n) => n instanceof Element && (n.matches(".drop") || (event.type === "pointerdown" && n === this))))) return;
+    if (!this.#expanded || (event?.composedPath().some((n) => n instanceof Element && (n.matches(".drop") || (event.type === "pointerdown" && n === this))))) return;
     this.#expanded = "";
     this.#render();
   };
