@@ -3,7 +3,19 @@ import { PUBLIC_SERVER } from "./public-server.ts";
 
 export const VERSION = 1;
 export const PREFIX = "/opp/v1";
-export const FRAGMENT_KEY = "opp";
+export const FRAGMENT_KEY = "party";
+const OLD_KEY = "opp"; // still read, so links made by earlier builds keep working
+
+/** Finds ours among the fragment's parameters. A `party=` that is not one of ours belongs to the page. */
+export function findFragment(hash: string): { param: string; data: FragmentData } | null {
+  for (const param of hash.replace(/^#/, "").split("&")) {
+    const [key, value] = param.split(/=(.*)/s);
+    if (key !== FRAGMENT_KEY && key !== OLD_KEY) continue;
+    const data = decodeFragment(value ?? "");
+    if (data) return { param, data };
+  }
+  return null;
+}
 
 export interface Member {
   /** Temporary, unique within the party. Use this, never the username, to tell members apart. */
@@ -79,7 +91,7 @@ export type ServerMessage =
 export type EndReason = "left" | "removed" | "expired" | "moved";
 
 /**
- * What travels in the `#opp=` fragment. Never a member credential. An invite is the short code, with `@server` when it
+ * What travels in the `#party=` fragment. Never a member credential. An invite is the short code, with `@server` when it
  * is not on the public server; an arrival (and invite links made before 0.3) is base64url(JSON).
  */
 export type FragmentData = { s: string; i: string } | { s: string; h: string; n: number } | { s: string; c: string };
