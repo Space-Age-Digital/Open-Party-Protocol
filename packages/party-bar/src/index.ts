@@ -19,6 +19,7 @@ const icon = (path: string, name: string) => {
 
 const LABELS = {
   party: "Party",
+  room: "Room",
   start: "Start a party",
   join: "Join",
   codePlaceholder: "Invite code or link",
@@ -578,7 +579,7 @@ export class PartyBar extends Base {
     const code = this.#find('[data-act="copy-code"]');
     const shown = party.state?.code ?? this.#roomCode;
     code.hidden = !shown || hidden.includes("code");
-    code.replaceChildren(...(inParty ? [`${this.#label("party")} `] : []), Object.assign(document.createElement("strong"), { textContent: shown }));
+    code.replaceChildren(`${this.#label(inParty ? "party" : "room")} `, Object.assign(document.createElement("strong"), { textContent: shown }));
     code.setAttribute("aria-label", inParty ? `${this.#label("invite")}: ${shown}` : `Copy link to room ${shown}`);
     code.title = inParty ? this.#label("invite") : "Copy a link to this room";
     const own = !inParty && !code.hidden;

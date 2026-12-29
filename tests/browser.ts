@@ -169,7 +169,7 @@ test("the common things are options: place, words, pictures, buttons and host fi
       const b = el as unknown as { options: object };
       b.options = { ...b.options, roomCode };
     }, roomCode);
-    assert.equal(await chip.textContent(), roomCode);
+    assert.equal(await chip.textContent(), `Room ${roomCode}`);
   }
   await menu(host);
   await bar(host).getByRole("button", { name: "Gather friends" }).click();

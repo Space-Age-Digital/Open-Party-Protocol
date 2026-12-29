@@ -22,7 +22,7 @@ bar.options = {
 
 - **Room code and link** are your game's own room, shown until there is a party. Update them any time: `bar.options = { ...bar.options, roomCode, roomLink }`. In a party the party code shows instead, so also call `party.setDestination(url)` when the host changes room.
 - **Avatars:** a list picks by member id, so it is stable on your site. A picture that fails to load falls back to the initial.
-- **Words** you can change: `party`, `start`, `join`, `codePlaceholder`, `menu`, `more`, `invite`, `newInvite`, `leave`, `rename`, `yourName`, `save`, `remove`, `makeHost`, `you`, `host`, `away`, `rejoin`, `retry`, `copied`, `linkCopied`, `copyThis`, `reconnecting`, `movedOn`, `removedYou`, `ended`, `joined`, `left`, `wasRemoved`.
+- **Words** you can change: `party`, `room`, `start`, `join`, `codePlaceholder`, `menu`, `more`, `invite`, `newInvite`, `leave`, `rename`, `yourName`, `save`, `remove`, `makeHost`, `you`, `host`, `away`, `rejoin`, `retry`, `copied`, `linkCopied`, `copyThis`, `reconnecting`, `movedOn`, `removedYou`, `ended`, `joined`, `left`, `wasRemoved`.
 - The party server is not an option: use `<party-bar server="…">`.
 
 `layout`, `position`, `theme="dark"`, `room-code`, `room-link`, `hide`, `server` and `servers` also work as attributes. Options win.

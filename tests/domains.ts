@@ -127,7 +127,7 @@ test("start in a game, join three ways, travel, recover", async () => {
   // Before there is a party the bar shows the game's own room; afterwards, the party code.
   const host = await person();
   await host.goto(`${HUB}?room=WXYZ`);
-  assert.equal(await code(host).textContent(), "WXYZ");
+  assert.equal(await code(host).textContent(), "Room WXYZ");
   await host.evaluate(() => Object.assign(window, { stillHere: true }));
   await menu(host); // with a room code showing, starting a party is in the menu
   await bar(host).getByRole("button", { name: "Start a party" }).tap();
