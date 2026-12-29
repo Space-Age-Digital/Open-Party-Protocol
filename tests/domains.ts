@@ -181,6 +181,17 @@ test("start in a game, join three ways, travel, recover", async () => {
   await members(host, 4);
 });
 
+test("an invite survives a game that rewrites its address before connecting", async () => {
+  const host = await person();
+  await host.goto(HUB);
+  await bar(host).getByRole("button", { name: "Start a party" }).tap();
+  await members(host, 1);
+  const link = await host.evaluate(async () => (await (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.invite()).url);
+  const guest = await person();
+  await guest.goto(link.replace("#", "?rewrite#"));
+  await guest.waitForFunction(() => document.body.dataset.members === "2");
+});
+
 test("the CDN script uses the public server unless the page names another", async () => {
   const plain = await person();
   await plain.goto(`${HUB}?cdn&server=none`);

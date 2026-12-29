@@ -11,9 +11,16 @@
   if (!named) bar.setAttribute("server", "{{PARTY}}");
   const room = new URLSearchParams(location.search).get("room");
   if (room) bar.setAttribute("room-code", room);
-  document.body.append(bar);
+  // ?rewrite: a game with no bar that wipes its address before it gets round to connecting.
+  const rewrite = new URLSearchParams(location.search).has("rewrite");
+  if (!rewrite) document.body.append(bar);
   const { connect } = await import(cdn ? "https://cdn.opp-files.test/party.js" : "{{PARTY}}/party.js");
   if (named === "code") await connect({ server: "{{PARTY}}" });
+  if (rewrite) {
+    history.replaceState(null, "", location.pathname);
+    const party = await connect({ server: "{{PARTY}}" });
+    document.body.dataset.members = party.members.length;
+  }
   document.documentElement.dataset.ready = "1";
   // A game that takes every key press for itself.
   addEventListener("keydown", (e) => e.preventDefault());

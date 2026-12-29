@@ -72,13 +72,17 @@ const CREDENTIALS_PER_MEMBER = 20;
 
 const GUESTS = ["Goose", "Noodle", "Biscuit", "Waffle", "Pickle", "Mango", "Turnip", "Yeti", "Kazoo", "Bean", "Dumpling", "Walrus", "Jelly", "Raccoon", "Ziti", "Otter"];
 
-export function cleanName(value: unknown): string {
+export function cleanName(value: unknown, taken: string[] = []): string {
   const name = String(value ?? "")
     .normalize("NFC")
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
-  return [...name].slice(0, 24).join("") || GUESTS[randomInt(0, GUESTS.length)]!;
+  if (name) return [...name].slice(0, 24).join("");
+  // A made-up name should not be one someone here already has.
+  const free = GUESTS.filter((g) => !taken.includes(g));
+  const pool = free.length ? free : GUESTS;
+  return pool[randomInt(0, pool.length)]!;
 }
 
 export class Parties {
@@ -338,7 +342,7 @@ export class Parties {
   }
 
   #seat(room: Room, username: unknown, origin: string): Session {
-    const seat: Seat = { id: token(9), username: cleanName(username), credentials: new Map(), at: origin, connections: 0, lastSeen: this.now() };
+    const seat: Seat = { id: token(9), username: cleanName(username, [...room.seats.values()].map((s) => s.username)), credentials: new Map(), at: origin, connections: 0, lastSeen: this.now() };
     room.seats.set(seat.id, seat);
     room.host ||= seat.id;
     room.touched = this.now();
