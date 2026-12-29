@@ -3,6 +3,7 @@
 import { Party, PartyError } from "@open-party/sdk";
 import { PUBLIC_SERVER } from "@open-party/sdk/public-server";
 import { register } from "./index.ts";
+export type { BarOptions, MemberAction } from "./index.ts";
 
 register(PUBLIC_SERVER);
 export const connect = (options: Parameters<typeof Party.connect>[0] = {}) => Party.connect({ defaultServer: PUBLIC_SERVER, ...options });

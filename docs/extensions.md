@@ -11,7 +11,7 @@ party.on("change", () => sync(party.members));
 
 - A control: `<my-thing slot="actions">` or `slot="menu"`.
 - Over one avatar: append an element with `slot="member-<id>"` to `<party-bar>`.
-- Per-member actions: `bar.addMemberAction({ id, label, visible?, run })`. Returns a remover; call `bar.refresh()` if a label changes. An action that throws is logged; the bar keeps working.
+- Per-member actions (in each player's dropdown): `bar.addMemberAction({ id, label, visible?, run })`. Returns a remover; call `bar.refresh()` if a label changes. An action that throws is logged; the bar keeps working.
 
 `examples/party-voice` uses all three.
 

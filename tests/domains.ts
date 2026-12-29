@@ -214,7 +214,9 @@ test("the script from a separate CDN domain, in a game that grabs the keyboard",
   await bar(page).getByRole("button", { name: "Start a party" }).tap();
   await members(page, 1);
   await menu(page);
+  await bar(page).getByRole("button", { name: /^Rename:/ }).tap();
   const name = bar(page).getByRole("textbox", { name: "Your name" });
+  await name.fill("");
   await name.pressSequentially("wasd");
   assert.equal(await name.inputValue(), "wasd");
 });

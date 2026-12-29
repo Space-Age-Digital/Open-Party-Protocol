@@ -2,14 +2,79 @@ import { type Member, Party } from "@open-party/sdk";
 
 // "crown" (fill) from Phosphor Icons, MIT License, (c) 2023 Phosphor Icons. https://phosphoricons.com
 const CROWN = "M248,80a28,28,0,1,0-51.12,15.77l-26.79,33L146,73.4a28,28,0,1,0-36.06,0L85.91,128.74l-26.79-33a28,28,0,1,0-26.6,12L47,194.63A16,16,0,0,0,62.78,208H193.22A16,16,0,0,0,209,194.63l14.47-86.85A28,28,0,0,0,248,80ZM128,40a12,12,0,1,1-12,12A12,12,0,0,1,128,40ZM24,80A12,12,0,1,1,36,92,12,12,0,0,1,24,80ZM220,92a12,12,0,1,1,12-12A12,12,0,0,1,220,92Z";
-const crown = () => {
+// "pencil-simple", "x" (bold) and "dots-three-vertical", also Phosphor.
+const PENCIL = "M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z";
+const CROSS = "M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z";
+const DOTS = "M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128ZM128,72a12,12,0,1,0-12-12A12,12,0,0,0,128,72Zm0,112a12,12,0,1,0,12,12A12,12,0,0,0,128,184Z";
+
+const icon = (path: string, name: string) => {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  for (const [name, value] of Object.entries({ class: "crown", part: "crown", viewBox: "0 0 256 256", fill: "currentColor", "aria-hidden": "true" })) svg.setAttribute(name, value);
-  svg.append(document.createElementNS(ns, "path"));
-  svg.firstElementChild!.setAttribute("d", CROWN);
+  for (const [key, value] of Object.entries({ class: name, part: name, viewBox: "0 0 256 256", fill: "currentColor", "aria-hidden": "true" })) svg.setAttribute(key, value);
+  const shape = document.createElementNS(ns, "path");
+  shape.setAttribute("d", path);
+  svg.append(shape);
   return svg;
 };
+
+const LABELS = {
+  party: "Party",
+  start: "Start a party",
+  join: "Join",
+  codePlaceholder: "Invite code or link",
+  menu: "Party menu",
+  more: "More",
+  invite: "Copy invite link",
+  newInvite: "New invite link",
+  leave: "Leave party",
+  rename: "Rename",
+  yourName: "Your name",
+  save: "Save",
+  remove: "Remove",
+  makeHost: "Make host",
+  you: "you",
+  host: "host",
+  away: "away",
+  rejoin: "Rejoin party",
+  retry: "Try again",
+  copied: "Copied!",
+  linkCopied: "Invite link copied. Code:",
+  copyThis: "Copy this link, or share the code",
+  reconnecting: "Reconnecting…",
+  movedOn: "Your party has moved on.",
+  removedYou: "You were removed from the party.",
+  ended: "That party has ended.",
+  joined: "joined the party",
+  left: "left the party",
+  wasRemoved: "was removed",
+};
+
+/** Everything common to set on a bar: `bar.options = { ... }`. All optional; these win over attributes. */
+export interface BarOptions {
+  /** "full" is a bar across the page (default), "overlay" a small box in a corner, "inline" sits where you put it. */
+  layout?: "full" | "overlay" | "inline";
+  /** Full: "top" (default) or "bottom". Overlay: a corner, "bottom-left" by default. */
+  position?: "top" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+  background?: string;
+  color?: string;
+  accent?: string;
+  font?: string;
+  logo?: string;
+  logoLink?: string;
+  title?: string;
+  /** A picture per player: a function returning its URL, or a list to pick from. The initial shows otherwise. */
+  avatar?: ((member: Member) => string | null | undefined) | string[];
+  /** The pencil (rename yourself) and X (host: remove) beside names. Off moves both into the row's dropdown. */
+  playerIcons?: boolean;
+  hide?: Array<"invite" | "code" | "leave" | "reset" | "rename">;
+  /** Your game's own room, shown until there is a party. */
+  roomCode?: string;
+  roomLink?: string;
+  /** Extra links in the menu. */
+  links?: Array<{ label: string; url: string }>;
+  /** Any of the bar's words, for translation or tone. */
+  labels?: Partial<typeof LABELS>;
+}
 
 export interface MemberAction {
   id: string;
@@ -19,87 +84,104 @@ export interface MemberAction {
 }
 
 const COLORS = ["#7b5ea7", "#2f8073", "#a86b32", "#3f6f9f", "#a8456b", "#5a7d2a", "#8a4bbf", "#b0503a"];
-export const colorFor = (id: string) => COLORS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % COLORS.length]!;
+const pick = <T>(id: string, list: T[]) => list[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % list.length]!;
+export const colorFor = (id: string) => pick(id, COLORS);
 export const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? "?";
 
 const CSS = `
 :host { --party-bg:#fff; --party-fg:#17191c; --party-muted:#5b626b; --party-border:#d6dae0; --party-accent:#2a63d6;
-  --party-radius:14px; --party-gap:8px; --party-avatar-size:36px; --party-font:system-ui,sans-serif; --party-offset:12px; --party-z:2147483000;
-  position:fixed; left:var(--party-offset); bottom:var(--party-offset); z-index:var(--party-z); max-width:calc(100vw - 2*var(--party-offset));
-  font-family:var(--party-font); font-size:14px; color:var(--party-fg); }
-/* Default: a bar across the top. The page leaves room for it with var(--party-bar). */
-:host(:not([position=corner]):not([position=static])) { left:0; right:0; top:0; bottom:auto; max-width:none; }
-:host(:not([position=corner]):not([position=static])) .bar { box-sizing:border-box; height:var(--party-height, 51px); border-width:0 0 1px; border-radius:0; box-shadow:none; padding:0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); gap:10px; }
-@media (max-width:600px) { :host(:not([position=corner]):not([position=static])) .bar { height:var(--party-height, 41px); gap:var(--party-gap); } }
-/* On a narrow screen the code and faces keep their size; extra buttons are what scrolls. */
-.actions { display:contents; }
-:host(:not([position=corner])) .actions { display:flex; align-items:center; gap:var(--party-gap); min-width:0; overflow-x:auto; scrollbar-width:none; }
-:host(:not([position=corner])) .code { flex:none; }
-@media (max-width:600px) { :host(:not([position=corner])) .code { font-size:.77rem; padding:0 9px; } :host(:not([position=corner])) .bar button, :host(:not([position=corner])) ::slotted(button[slot]) { font-size:.8rem; padding:0 8px; } }
-:host(:not([position=corner])) .avatars { flex:none; overflow:visible; padding:0; gap:0; cursor:pointer; --party-avatar-size:31px; }
-:host(:not([position=corner])) .avatars li + li { margin-left:-10px; }
-:host(:not([position=corner])) .avatars li:nth-child(n+4):not(.count) { display:none; }
-:host(:not([position=corner])) .avatar { box-shadow:0 0 0 2px var(--party-bg); }
-:host([position=corner]) .avatars .count, :host([position=corner]) [data-top] { display:none !important; }
-:host(:not([position=corner])) [data-corner] { display:none !important; }
-:host(:not([position=corner])) button[data-act=toggle] { margin-left:auto; border-color:transparent; }
-:host(:not([position=corner])) button { border-radius:999px; }
-:host(:not([position=corner])) .bar button, :host(:not([position=corner])) ::slotted(button[slot]) { min-height:32px; }
-:host(:not([position=corner])) .code { border:2px solid var(--party-accent); }
-:host([position=static]) { position:relative; display:block; left:auto; bottom:auto; max-width:100%; }
+  --party-radius:14px; --party-gap:8px; --party-avatar-size:31px; --party-font:system-ui,sans-serif; --party-offset:12px; --party-z:2147483000;
+  position:fixed; z-index:var(--party-z); max-width:calc(100vw - 2*var(--party-offset)); font-family:var(--party-font); font-size:14px; color:var(--party-fg); }
 :host([theme=dark]) { --party-bg:#22262e; --party-fg:#f2f4f7; --party-muted:#a7afba; --party-border:#3b424d; --party-accent:#8ab4ff; }
 [hidden] { display:none !important; }
 .bar,.panel { background:var(--party-bg); border:1px solid var(--party-border); border-radius:var(--party-radius); box-shadow:0 6px 20px #0003; }
 .bar { display:flex; align-items:center; gap:var(--party-gap); padding:6px var(--party-gap); }
-.avatars { display:flex; gap:4px; overflow-x:auto; min-width:0; list-style:none; margin:0; padding:6px 2px 2px; }
+
+/* Full: logo and title on the left; faces, the code or party button and the menu on the right. */
+:host([data-layout=full]) { left:0; right:0; max-width:none; }
+:host([data-layout=full][data-position=top]) { top:0; }
+:host([data-layout=full][data-position=bottom]) { bottom:0; }
+:host([data-layout=full]) .bar { box-sizing:border-box; height:var(--party-height, 51px); border-width:0; border-bottom-width:1px; border-radius:0; box-shadow:none; gap:10px; padding:0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+:host([data-layout=full][data-position=bottom]) .bar { border-width:1px 0 0; }
+:host([data-layout=full]) .spacer { flex:1; }
+@media (max-width:600px) { :host([data-layout=full]) .bar { height:var(--party-height, 41px); gap:var(--party-gap); } }
+
+:host([data-layout=overlay][data-position^=top]) { top:var(--party-offset); }
+:host([data-layout=overlay][data-position^=bottom]) { bottom:var(--party-offset); }
+:host([data-layout=overlay][data-position$=left]) { left:var(--party-offset); }
+:host([data-layout=overlay][data-position$=right]) { right:var(--party-offset); }
+:host([data-layout=inline]) { position:relative; display:block; max-width:100%; }
+
+.brand { display:flex; align-items:center; gap:8px; min-width:0; flex:0 1 auto; color:inherit; text-decoration:none; }
+.brand img { display:block; height:28px; width:auto; max-width:140px; object-fit:contain; }
+@media (max-width:600px) { .brand img { height:24px; max-width:96px; } }
+.title { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+::slotted([slot=logo]) { max-height:28px; max-width:140px; }
+/* Extra buttons scroll on a narrow screen; faces and the code keep their size. */
+.actions { display:flex; align-items:center; gap:var(--party-gap); min-width:0; overflow-x:auto; scrollbar-width:none; }
+.avatars { display:flex; flex:none; list-style:none; margin:0; padding:5px 2px; cursor:pointer; }
+.avatars li + li { margin-left:-10px; }
+.avatars li:nth-child(n+4):not(.count) { display:none; }
+.avatars .avatar { box-shadow:0 0 0 2px var(--party-bg); }
 .avatar { position:relative; flex:none; width:var(--party-avatar-size); height:var(--party-avatar-size); border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:600; }
+.avatar img { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; object-fit:cover; }
 .avatar.away { opacity:.45; }
 .crown { z-index:2; position:absolute; top:-6px; right:-5px; box-sizing:border-box; width:17px; height:17px; padding:2px; border-radius:50%; background:var(--party-crown, #ffc62b); color:#1c1500; box-shadow:0 0 0 1.5px var(--party-bg); }
-button { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:calc(var(--party-radius) - 6px); min-height:36px; min-width:36px; padding:0 10px; white-space:nowrap; cursor:pointer; transition:background .15s; }
-button:hover { background:color-mix(in srgb, var(--party-fg) 10%, transparent); }
+
+button, ::slotted(button[slot]), .link { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:999px; min-height:32px; padding:0 10px; white-space:nowrap; cursor:pointer; transition:background .15s; }
+button { min-width:32px; }
+button:hover, .link:hover { background:color-mix(in srgb, var(--party-fg) 10%, transparent); }
 :focus-visible { outline:2px solid var(--party-accent); outline-offset:2px; }
-input { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:8px; min-height:34px; padding:0 8px; min-width:0; width:100%; }
-.panel { position:absolute; bottom:calc(100% + 8px); left:0; width:min(320px, calc(100vw - 2*var(--party-offset))); max-height:60vh; overflow:auto; padding:12px; box-sizing:border-box; display:grid; gap:10px; }
-:host(:not([position=corner])) .panel { top:calc(100% + 8px); bottom:auto; left:auto; right:8px; }
-:host([position=static]) .panel { right:auto; left:0; }
-.rows { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.code { flex:none; border:2px solid var(--party-accent); font-variant-numeric:tabular-nums; letter-spacing:.06em; font-weight:600; }
+.start { flex:none; border:2px solid var(--party-accent); font-weight:600; }
+.toggle { border-color:transparent; }
+.icon { display:grid; place-items:center; flex:none; width:32px; padding:0; border-color:transparent; }
+.icon svg { width:16px; height:16px; }
+@media (max-width:600px) { .code, .start, .bar button, ::slotted(button[slot]) { font-size:.8rem; padding:0 9px; } }
+
+.panel { position:absolute; top:calc(100% + 8px); right:8px; width:min(320px, calc(100vw - 2*var(--party-offset))); max-height:60vh; overflow:auto; padding:12px; box-sizing:border-box; display:grid; gap:10px; }
+:host([data-position^=bottom]) .panel { top:auto; bottom:calc(100% + 8px); }
+:host([data-position$=left]) .panel, :host([data-layout=inline]) .panel { right:auto; left:0; }
+.rows { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
 .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-.name { flex:1 1 150px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.note { color:var(--party-muted); font-size:12px; margin:0; overflow-wrap:anywhere; }
+.row .avatar { margin-right:2px; }
+.name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.drop { box-sizing:border-box; flex:1 0 100%; display:grid; gap:4px; padding-left:calc(var(--party-avatar-size) + 8px); }
+.drop button { text-align:left; border-radius:8px; }
+input { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:8px; min-height:32px; padding:0 8px; min-width:0; width:100%; }
 .line { display:flex; gap:6px; }
+.row .line { flex:1; min-width:0; }
 .line button { flex:none; }
-::slotted(button[slot]) { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:calc(var(--party-radius) - 6px); min-height:36px; padding:0 10px; cursor:pointer; }
-.code { font-variant-numeric:tabular-nums; letter-spacing:.06em; font-weight:600; }
-@media (pointer:coarse) { input { font-size:16px; } }
+.links { display:grid; gap:6px; }
+.link { display:grid; place-items:center; text-decoration:none; }
+.note { color:var(--party-muted); font-size:12px; margin:0; overflow-wrap:anywhere; }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-::slotted([slot=logo]) { max-height:28px; max-width:120px; }
-@media (pointer:coarse) { button { min-height:44px; min-width:44px; } }
+@media (pointer:coarse) { input { font-size:16px; } button, ::slotted(button[slot]), .link { min-height:40px; } .bar button, .bar ::slotted(button[slot]) { min-height:32px; min-width:36px; } .icon { width:40px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 `;
 
 const HTML = `
 <div class="bar" part="bar" role="group" aria-label="Party">
-  <slot name="logo"></slot>
-  <span data-out><button data-act="start" part="button">Start a party</button></span>
-  <span data-out data-corner><button data-act="have-code" part="button">Join</button></span>
-  <button class="code" data-act="copy-code" data-hide="code" part="button code" hidden></button>
-  <ul class="avatars" data-in data-act="toggle" part="members" aria-label="Party members"></ul>
-  <button data-corner data-in data-act="invite" data-hide="invite" part="button" aria-label="Copy invite link" title="Invite friends">+</button>
-  <button data-act="follow" part="button" hidden>Rejoin party</button>
+  <a class="brand" part="brand"><slot name="logo"><img part="logo" alt="" hidden></slot><span class="title" part="title" hidden></span></a>
+  <span class="spacer"></span>
+  <button data-act="follow" part="button" hidden></button>
   <span class="actions"><slot name="actions"></slot></span>
-  <button data-act="toggle" part="button" aria-expanded="false" aria-label="Party menu">⋯</button>
+  <ul class="avatars" data-in data-act="toggle" part="members"></ul>
+  <button class="code" data-act="copy-code" part="button code" hidden></button>
+  <button class="start" data-out data-act="start" part="button start"></button>
+  <button class="toggle" data-act="toggle" part="button menu" aria-expanded="false">⋯</button>
 </div>
-<div class="panel" part="panel" hidden role="dialog" aria-label="Party menu">
+<div class="panel" part="panel" hidden role="dialog">
   <p class="note" data-status></p>
-  <span data-top data-in><button data-act="invite" data-hide="invite" part="button">Copy invite link</button></span>
-  <button data-act="start" data-start part="button" hidden>Start a party</button>
-  <form class="line" data-join data-out><input name="code" aria-label="Invite code or link" placeholder="Invite code or link" autocomplete="off" required><button>Join</button></form>
-  <form class="line" data-rename data-in><input name="username" aria-label="Your name" maxlength="24" required><button>Rename</button></form>
+  <button data-in data-act="invite" data-hide="invite" part="button"></button>
+  <button data-act="start" data-start part="button" hidden></button>
+  <form class="line" data-join data-out><input name="code" autocomplete="off" required><button></button></form>
   <ul class="rows" data-in data-rows></ul>
   <div class="line" data-in><input data-link readonly aria-label="Invite link" hidden></div>
+  <div class="links" data-links></div>
   <slot name="menu"></slot>
-  <button data-in data-act="reset" data-host data-hide="reset" part="button">New invite link</button>
-  <button data-in data-act="leave" data-hide="leave" part="button">Leave party</button>
+  <button data-in data-act="reset" data-host data-hide="reset" part="button"></button>
+  <button data-in data-act="leave" data-hide="leave" part="button"></button>
 </div>
 <div class="sr" aria-live="polite"></div>
 `;
@@ -109,16 +191,59 @@ const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 /**
  * <party-bar server="https://party.example.com">. Built only on the public SDK.
  * Slots: logo, actions, menu, and member-<id> (laid over that member's avatar).
- * Position: a bar across the top (default), position="corner" for a small overlay, or "static" to place it yourself.
- * Attributes: room-code and room-link (your game's own room, shown until a party exists), server, servers (party servers this site accepts), theme="dark", hide="invite code leave reset".
+ * Set `bar.options` (see BarOptions) for the common things; slots and CSS for the rest.
+ * Attributes: server, servers (party servers this site accepts), layout, position, theme="dark", room-code, room-link,
+ * hide="invite code leave reset rename".
  */
 export class PartyBar extends Base {
-  static observedAttributes = ["room-code", "room-link", "hide", "position"];
+  static observedAttributes = ["room-code", "room-link", "hide", "position", "layout"];
   party: Party | null = null;
   #actions = new Map<string, MemberAction>();
   #stop: Array<() => void> = [];
   #root: ShadowRoot | null = null;
   #error = "";
+  #options: BarOptions = {};
+  #styled: string[] = [];
+  #expanded = "";
+  #renaming: HTMLFormElement | null = null;
+
+  get options(): BarOptions {
+    return this.#options;
+  }
+  set options(value: BarOptions) {
+    this.#options = value ?? {};
+    this.#apply();
+    this.#render();
+  }
+
+  get #layout() {
+    const layout = this.#options.layout ?? this.getAttribute("layout");
+    return layout === "overlay" || layout === "inline" ? layout : "full";
+  }
+  get #position() {
+    const asked = this.#options.position ?? this.getAttribute("position") ?? "";
+    if (this.#layout === "full") return asked === "bottom" ? "bottom" : "top";
+    return /^(top|bottom)-(left|right)$/.test(asked) ? asked : "bottom-left";
+  }
+  #label(key: keyof typeof LABELS) {
+    return this.#options.labels?.[key] ?? LABELS[key];
+  }
+
+  /** Layout and colors, which live on the element itself. */
+  #apply() {
+    if (!this.isConnected) return;
+    this.dataset.layout = this.#layout;
+    this.dataset.position = this.#position;
+    for (const name of this.#styled) this.style.removeProperty(name);
+    const { background, color, accent, font } = this.#options;
+    this.#styled = [];
+    for (const [name, value] of [["--party-bg", background], ["--party-fg", color], ["--party-accent", accent], ["--party-font", font]] as const) {
+      if (!value) continue;
+      this.style.setProperty(name, value);
+      this.#styled.push(name);
+    }
+    this.#reserve();
+  }
 
   /** Adds a button next to every member in the menu. Returns a function that removes it. */
   addMemberAction(action: MemberAction): () => void {
@@ -135,22 +260,30 @@ export class PartyBar extends Base {
     this.#render();
   }
 
-  attributeChangedCallback(name: string) {
-    if (name === "position" && this.#root) this.#reserve();
+  attributeChangedCallback() {
+    this.#apply();
     this.#render();
   }
 
+  /** Tells the page how much room a full-width bar takes: --party-bar at the top, --party-bar-bottom at the bottom. */
   #small = globalThis.matchMedia?.("(max-width: 600px)");
   #reserve = () => {
-    const top = this.isConnected && !["corner", "static"].includes(this.getAttribute("position") ?? "");
     const root = document.documentElement.style;
-    if (top) root.setProperty("--party-bar", `${this.shadowRoot?.querySelector<HTMLElement>(".bar")?.offsetHeight || (this.#small?.matches ? 41 : 51)}px`);
-    else root.removeProperty("--party-bar");
+    const height = `${this.shadowRoot?.querySelector<HTMLElement>(".bar")?.offsetHeight || (this.#small?.matches ? 41 : 51)}px`;
+    for (const [name, position] of [["--party-bar", "top"], ["--party-bar-bottom", "bottom"]] as const) {
+      if (this.isConnected && this.#layout === "full" && this.#position === position) root.setProperty(name, height);
+      else root.removeProperty(name);
+    }
   };
 
   connectedCallback() {
+    // A page may have set `options` before this element was defined.
+    if (Object.hasOwn(this, "options")) {
+      const early = (this as { options: BarOptions }).options;
+      delete (this as { options?: BarOptions }).options;
+      this.#options = early;
+    }
     this.#small?.addEventListener("change", this.#reserve);
-    queueMicrotask(this.#reserve);
     if (!this.#root) {
       this.#root = this.attachShadow({ mode: "open" });
       this.#root.innerHTML = `<style>${CSS}</style>${HTML}`;
@@ -163,9 +296,16 @@ export class PartyBar extends Base {
       this.#root.addEventListener("click", (event) => void this.#click(event));
       this.#root.addEventListener("submit", (event) => void this.#submit(event));
       this.#root.addEventListener("keydown", (event) => {
-        if ((event as KeyboardEvent).key === "Escape") this.#open(false);
+        if ((event as KeyboardEvent).key !== "Escape") return;
+        // One step at a time: the name box, then a dropdown, then the menu.
+        if (this.#renaming) this.#renaming = null;
+        else if (this.#expanded) this.#expanded = "";
+        else return this.#open(false);
+        this.#render();
       });
     }
+    this.#apply();
+    queueMicrotask(this.#reserve);
     const servers = this.getAttribute("servers")?.split(/\s+/).filter(Boolean);
     const destination = this.getAttribute("destination") ?? undefined;
     void Party.connect({ server: this.getAttribute("server") ?? undefined, defaultServer: this.defaultServer, servers, destination }).then((party) => {
@@ -173,12 +313,14 @@ export class PartyBar extends Base {
       this.party = party;
       this.#stop = [
         party.on("change", () => this.#render()),
-        party.on("memberJoined", (m) => this.#announce(`${m.username} joined the party`)),
-        party.on("memberLeft", (m) => this.#announce(`${m.username} left the party`)),
-        party.on("memberRemoved", (m) => this.#announce(`${m.username} was removed`)),
+        party.on("memberJoined", (m) => this.#announce(`${m.username} ${this.#label("joined")}`)),
+        party.on("memberLeft", (m) => this.#announce(`${m.username} ${this.#label("left")}`)),
+        party.on("memberRemoved", (m) => this.#announce(`${m.username} ${this.#label("wasRemoved")}`)),
         party.on("travelFailed", () => this.#open(true)),
         party.on("end", ({ reason }) => {
-          this.#error = reason === "removed" ? "You were removed from the party." : reason === "expired" ? "That party has ended." : "";
+          this.#error = reason === "removed" ? this.#label("removedYou") : reason === "expired" ? this.#label("ended") : "";
+          this.#renaming = null;
+          this.#expanded = "";
           if (reason !== "moved") this.#open(Boolean(this.#error));
         }),
       ];
@@ -188,7 +330,7 @@ export class PartyBar extends Base {
 
   disconnectedCallback() {
     this.#small?.removeEventListener("change", this.#reserve);
-    document.documentElement.style.removeProperty("--party-bar");
+    this.#reserve();
     for (const stop of this.#stop) stop();
     this.#stop = [];
   }
@@ -205,10 +347,14 @@ export class PartyBar extends Base {
   }
 
   #open(open: boolean) {
-    const toggle = this.#find('[data-act="toggle"]');
+    const toggle = this.#find(".toggle");
     const panel = this.#find(".panel");
     const wasInside = panel.contains(this.#root!.activeElement);
     panel.hidden = !open;
+    if (!open) {
+      this.#renaming = null;
+      this.#expanded = "";
+    }
     toggle.setAttribute("aria-expanded", String(open));
     if (!open && wasInside) toggle.focus();
     this.#render();
@@ -233,7 +379,17 @@ export class PartyBar extends Base {
     const { act, member: id } = button.dataset;
     const member = party.members.find((m) => m.id === id);
     if (act === "toggle") return this.#open(this.#find(".panel").hidden);
-    if (act === "have-code") return this.#open(this.#find(".panel").hidden);
+    if (act === "more") {
+      this.#expanded = this.#expanded === id ? "" : id!;
+      return this.#render();
+    }
+    if (act === "rename") {
+      this.#expanded = "";
+      this.#renaming = this.#renameForm(member?.username ?? "");
+      this.#render();
+      return this.#renaming.querySelector("input")!.select();
+    }
+    if (act === "custom" || act === "host" || act === "remove") this.#expanded = "";
     await this.#run(async () => {
       if (act === "start") await party.create();
       else if (act === "invite") await this.#copyInvite(party);
@@ -264,7 +420,7 @@ export class PartyBar extends Base {
     link.hidden = false;
     this.#open(true);
     if (!copied) link.select();
-    this.#error = copied ? `Invite link copied. Code: ${code}` : `Copy this link, or share the code ${code}`;
+    this.#error = `${this.#label(copied ? "linkCopied" : "copyThis")} ${code}`;
     return copied;
   }
 
@@ -273,20 +429,20 @@ export class PartyBar extends Base {
     const chip = this.#find('[data-act="copy-code"]');
     const done = () => {
       this.#announce("Copied");
-      chip.textContent = "Copied!";
+      chip.textContent = this.#label("copied");
       setTimeout(() => this.#render(), 1500);
     };
     if (party.inParty) {
       if (await this.#copyInvite(party, false)) done();
       return;
     }
-    const text = this.getAttribute("room-link") ?? this.getAttribute("room-code");
+    const text = this.#options.roomLink ?? this.getAttribute("room-link") ?? this.#roomCode;
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
       done();
     } catch {
-      this.#error = `Copy this: ${text}`;
+      this.#error = `${this.#label("copyThis")} ${text}`;
       this.#open(true);
     }
   }
@@ -298,43 +454,109 @@ export class PartyBar extends Base {
     if (!party) return;
     const value = (name: string) => String(new FormData(form).get(name) ?? "").trim();
     await this.#run(async () => {
-      if (form.hasAttribute("data-join")) await party.join(value("code"));
-      else await party.rename(value("username"));
-      form.reset();
+      if (form.hasAttribute("data-join")) {
+        await party.join(value("code"));
+        form.reset();
+      } else {
+        await party.rename(value("username"));
+        this.#renaming = null;
+      }
     });
+  }
+
+  get #roomCode() {
+    return this.#options.roomCode ?? this.getAttribute("room-code");
+  }
+
+  #renameForm(current: string) {
+    const input = Object.assign(document.createElement("input"), { name: "username", maxLength: 24, required: true, value: current, ariaLabel: this.#label("yourName") });
+    input.dataset.key = "name";
+    const save = Object.assign(document.createElement("button"), { textContent: this.#label("save") });
+    const form = document.createElement("form");
+    form.className = "line";
+    form.append(input, save);
+    return form;
+  }
+
+  #avatar(m: Member) {
+    const node = document.createElement("span");
+    node.className = `avatar${m.connected ? "" : " away"}`;
+    node.setAttribute("part", "avatar");
+    node.title = `${m.username}${m.host ? ` (${this.#label("host")})` : ""}${m.connected ? "" : ` (${this.#label("away")})`}`;
+    node.textContent = initial(m.username);
+    node.style.background = colorFor(m.id);
+    const { avatar } = this.#options;
+    let src: string | null | undefined;
+    try {
+      src = Array.isArray(avatar) ? (avatar.length ? pick(m.id, avatar) : null) : avatar?.(m);
+    } catch (error) {
+      console.error("[party-bar] avatar failed", error);
+    }
+    if (src) {
+      // Over the initial, which shows again if the picture does not load.
+      const image = Object.assign(document.createElement("img"), { src, alt: "" });
+      image.onerror = () => image.remove();
+      node.append(image);
+    }
+    if (m.host) node.append(icon(CROWN, "crown"));
+    return node;
   }
 
   #render() {
     const root = this.#root;
     const party = this.party;
-    if (!root || !party) return;
+    if (!root) return;
+    const { logo, logoLink, title, links } = this.#options;
+    const image = this.#find<HTMLImageElement>(".brand img");
+    image.hidden = !logo;
+    if (logo && image.getAttribute("src") !== logo) image.src = logo;
+    image.alt = title ? "" : "Home";
+    const heading = this.#find(".title");
+    heading.textContent = title ?? "";
+    heading.hidden = !title;
+    const brand = this.#find<HTMLAnchorElement>(".brand");
+    if (logoLink) brand.href = logoLink;
+    else brand.removeAttribute("href");
+    this.#find("[data-links]").replaceChildren(...(links ?? []).map((l) => Object.assign(document.createElement("a"), { className: "link", href: l.url, textContent: l.label })));
+    if (!party) return;
+
     const inParty = party.inParty;
-    const hidden = (this.getAttribute("hide") ?? "").split(/\s+/).filter(Boolean);
+    const hidden: string[] = this.#options.hide ?? (this.getAttribute("hide") ?? "").split(/\s+/).filter(Boolean);
+    const words = (selector: string, key: keyof typeof LABELS) => {
+      this.#find(selector).textContent = this.#label(key);
+    };
+    words(".start", "start");
+    words("[data-start]", "start");
+    words('.panel [data-act="invite"]', "invite");
+    words('[data-act="reset"]', "newInvite");
+    words('[data-act="leave"]', "leave");
+    words("[data-join] button", "join");
+    const box = this.#find<HTMLInputElement>("[data-join] input");
+    box.placeholder = this.#label("codePlaceholder");
+    box.ariaLabel = this.#label("codePlaceholder");
+    this.#find(".toggle").ariaLabel = this.#label("menu");
+    this.#find(".panel").ariaLabel = this.#label("menu");
+    this.#find(".avatars").ariaLabel = this.#label("party");
     for (const el of root.querySelectorAll<HTMLElement>("[data-in],[data-out]")) {
       el.hidden = el.hasAttribute("data-in") !== inParty || (el.hasAttribute("data-host") && !party.isHost) || hidden.includes(el.dataset.hide!);
     }
     const apart = party.destination && new URL(party.destination.url).href.split("#")[0] !== location.href.split("#")[0];
     const follow = this.#find('[data-act="follow"]');
-    follow.hidden = !(apart || party.travelError);
-    follow.hidden ||= !party.destination;
-    follow.textContent = party.travelError ? "Try again" : "Rejoin party";
+    follow.hidden = !party.destination || !(apart || party.travelError);
+    follow.textContent = this.#label(party.travelError ? "retry" : "rejoin");
+
+    // The party code once there is a party, the game's room before that; with neither, a button to start one.
     const code = this.#find('[data-act="copy-code"]');
-    const shown = party.state?.code ?? this.getAttribute("room-code");
+    const shown = party.state?.code ?? this.#roomCode;
     code.hidden = !shown || hidden.includes("code");
-    code.replaceChildren(...(inParty ? ["Party "] : []), Object.assign(document.createElement("strong"), { textContent: shown }));
-    code.setAttribute("aria-label", inParty ? `Copy invite link for party ${shown}` : `Copy link to room ${shown}`);
-    code.title = inParty ? "Copy the party link" : "Copy a link to this room";
-    // A game with its own room code shows that instead; starting a party is then in the menu.
-    const start = this.#find('[data-act="start"]');
-    const panelStart = this.#find('[data-start]');
-    const own = !inParty && !code.hidden && this.getAttribute("position") !== "corner";
-    start.hidden = own;
-    panelStart.hidden = !own;
+    code.replaceChildren(...(inParty ? [`${this.#label("party")} `] : []), Object.assign(document.createElement("strong"), { textContent: shown }));
+    code.setAttribute("aria-label", inParty ? `${this.#label("invite")}: ${shown}` : `Copy link to room ${shown}`);
+    code.title = inParty ? this.#label("invite") : "Copy a link to this room";
+    const own = !inParty && !code.hidden;
+    if (own) this.#find(".start").hidden = true;
+    this.#find("[data-start]").hidden = !own;
     const offline = inParty && !party.connected;
-    const moved = party.elsewhere ? "Your party has moved on." : "";
-    this.#find("[data-status]").textContent = this.#error || party.travelError?.message || (offline ? "Reconnecting…" : moved);
-    const name = this.#find<HTMLInputElement>("[data-rename] input");
-    name.placeholder = party.currentMember?.username ?? "";
+    this.#find("[data-status]").textContent = this.#error || party.travelError?.message || (offline ? this.#label("reconnecting") : party.elsewhere ? this.#label("movedOn") : "");
 
     const focus = (root.activeElement as HTMLElement | null)?.dataset.key;
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Node[]) => {
@@ -342,45 +564,66 @@ export class PartyBar extends Base {
       node.append(...children);
       return node;
     };
-    const avatar = (m: Member, decorate: boolean) => {
-      const node = el("span", { className: `avatar${m.connected ? "" : " away"}`, textContent: initial(m.username), title: `${m.username}${m.host ? " (host)" : ""}${m.connected ? "" : " (away)"}` });
-      node.style.background = colorFor(m.id);
-      node.setAttribute("part", "avatar");
-      if (m.host) node.append(crown());
-      if (decorate) node.append(el("slot", { name: `member-${m.id}` }));
-      return node;
-    };
+    // Host first: only the order shown here changes. The sort is stable, so everyone else stays in joining order.
+    const members = [...party.members].sort((a, b) => Number(b.host) - Number(a.host));
     this.#find(".avatars").replaceChildren(
-      ...party.members.map((m) => {
-        const item = el("li", {}, avatar(m, true), el("span", { className: "sr", textContent: `${m.username}${m.host ? ", host" : ""}${m.connected ? "" : ", away"}` }));
+      ...members.map((m) => {
+        const face = this.#avatar(m);
+        face.append(el("slot", { name: `member-${m.id}` }));
+        const item = el("li", {}, face, el("span", { className: "sr", textContent: `${m.username}${m.host ? `, ${this.#label("host")}` : ""}${m.connected ? "" : `, ${this.#label("away")}`}` }));
         item.setAttribute("part", "member");
         return item;
       }),
     );
-    if (party.members.length > 3) {
-      const count = el("span", { className: "avatar", textContent: String(party.members.length), ariaHidden: "true" });
+    if (members.length > 3) {
+      const count = el("span", { className: "avatar", textContent: String(members.length), ariaHidden: "true" });
       count.style.background = "#5b626b";
       this.#find(".avatars").append(el("li", { className: "count" }, count));
     }
-    const button = (label: string, act: string, m: Member, action = "") => {
-      const node = el("button", { type: "button", textContent: label, ariaLabel: `${label}: ${m.username}` });
-      Object.assign(node.dataset, { act, member: m.id, action, key: `${act}:${action}:${m.id}` });
+
+    const button = (label: string, act: string, m: Member, extra: { action?: string; icon?: string } = {}) => {
+      const node = el("button", { type: "button", ariaLabel: `${label}: ${m.username}`, title: extra.icon ? label : "" });
+      if (extra.icon) node.append(icon(extra.icon, "glyph"));
+      else node.textContent = label;
+      node.className = extra.icon ? "icon" : "";
+      node.setAttribute("part", extra.icon ? "player-icon" : "player-action");
+      Object.assign(node.dataset, { act, member: m.id, action: extra.action ?? "", key: `${act}:${extra.action ?? ""}:${m.id}` });
       return node;
     };
+    const icons = this.#options.playerIcons ?? true;
     this.#find("[data-rows]").replaceChildren(
-      ...party.members.map((m) => {
+      ...members.map((m) => {
         const me = m.id === party.currentMember?.id;
-        const row = el("li", { className: "row" }, avatar(m, false), el("span", { className: "name", textContent: `${m.username}${me ? " (you)" : ""}${m.host ? " · host" : ""}` }));
+        const name = `${m.username}${me ? ` (${this.#label("you")})` : ""}${m.host ? ` · ${this.#label("host")}` : ""}`;
+        const row = el("li", { className: "row" }, this.#avatar(m), me && this.#renaming ? this.#renaming : el("span", { className: "name", textContent: name }));
+        row.setAttribute("part", "row");
+        const canRename = me && !hidden.includes("rename");
+        const canRemove = party.isHost && !me;
+        const menu: HTMLElement[] = [];
         for (const action of this.#actions.values()) {
           // An extension's mistake must not take the rest of the menu with it.
           try {
             if (action.visible?.(m) === false) continue;
-            row.append(button(typeof action.label === "function" ? action.label(m) : action.label, "custom", m, action.id));
+            menu.push(button(typeof action.label === "function" ? action.label(m) : action.label, "custom", m, { action: action.id }));
           } catch (error) {
             console.error(`[party-bar] member action "${action.id}" failed`, error);
           }
         }
-        if (party.isHost && !me) row.append(button("Make host", "host", m), button("Remove", "remove", m));
+        if (party.isHost && !me) menu.push(button(this.#label("makeHost"), "host", m));
+        if (canRename && !icons) menu.push(button(this.#label("rename"), "rename", m));
+        if (canRemove && !icons) menu.push(button(this.#label("remove"), "remove", m));
+        if (canRename && icons && !this.#renaming) row.append(button(this.#label("rename"), "rename", m, { icon: PENCIL }));
+        if (canRemove && icons) row.append(button(this.#label("remove"), "remove", m, { icon: CROSS }));
+        if (menu.length) {
+          const more = button(this.#label("more"), "more", m, { icon: DOTS });
+          more.setAttribute("aria-expanded", String(this.#expanded === m.id));
+          row.append(more);
+          if (this.#expanded === m.id) {
+            const drop = el("div", { className: "drop" }, ...menu);
+            drop.setAttribute("part", "dropdown");
+            row.append(drop);
+          }
+        }
         return row;
       }),
     );

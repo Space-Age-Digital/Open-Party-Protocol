@@ -27,7 +27,7 @@ FriendSlop is a participant in this network, not a prerequisite for it.
 <party-bar></party-bar>
 ```
 
-`CDN` is a pinned release, `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<tag or commit>/cdn`. It uses the public party server, `https://party.bigironbucket.com` (not live yet). To use your own ([how](docs/server-operators.md)), write `<party-bar server="https://party.example.com">` or `connect({ server })`. Players can now start a party, invite friends and travel together. The bar sits across the top of the page; leave room for it with `var(--party-bar)`, or use `position="corner"` for a small overlay.
+`CDN` is a pinned release, `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<tag or commit>/cdn`. It uses the public party server, `https://party.bigironbucket.com` (not live yet). To use your own ([how](docs/server-operators.md)), write `<party-bar server="https://party.example.com">` or `connect({ server })`. Players can now start a party, invite friends and travel together. The bar sits across the top of the page; leave room for it with `var(--party-bar)`, or set `layout="overlay"` for a small box in a corner. Colors, logo, title, avatars and words are [options](docs/custom-interfaces.md).
 
 ## Connect your game
 
