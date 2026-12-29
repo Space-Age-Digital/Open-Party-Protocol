@@ -2,6 +2,7 @@
 //   OPP_SERVER=https://party.example.com node --test tests/protocol.ts   (rule and clock tests are skipped)
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { decodeFragment, inviteFragment } from "@open-party/sdk/protocol";
 import { verifyMember } from "@open-party/sdk/service";
 import { Parties, startServer } from "@open-party/server";
 
@@ -35,6 +36,17 @@ async function partyOfTwo() {
   return { host, guest, invite };
 }
 const get = async (credential: string, origin = A) => (await call("/party", undefined, credential, origin)).body;
+
+test("invite links are the short code, with the server only when it is not the public one", () => {
+  assert.equal(inviteFragment("ABC234", "https://party.bigironbucket.com"), "ABC234");
+  assert.deepEqual(decodeFragment("abc234"), { s: "https://party.bigironbucket.com", c: "ABC234" });
+  for (const server of ["https://party.example.com", "https://example.com/party", "http://localhost:7000"]) {
+    assert.deepEqual(decodeFragment(inviteFragment("ABC234", server)), { s: server, c: "ABC234" });
+  }
+  // Links made before this still work.
+  const old = Buffer.from(JSON.stringify({ s: "https://party.example.com", i: "a-long-token" })).toString("base64url");
+  assert.deepEqual(decodeFragment(old), { s: "https://party.example.com", i: "a-long-token" });
+});
 
 describe("membership", () => {
   test("create, join by link and by code, duplicate names", async () => {

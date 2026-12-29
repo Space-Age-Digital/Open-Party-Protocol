@@ -1,4 +1,6 @@
 /** Open Party Protocol, version 1: the wire types. spec/protocol.md is the normative text. */
+import { PUBLIC_SERVER } from "./public-server.ts";
+
 export const VERSION = 1;
 export const PREFIX = "/opp/v1";
 export const FRAGMENT_KEY = "opp";
@@ -76,14 +78,29 @@ export type ServerMessage =
   | ({ type: "elsewhere" } & Elsewhere);
 export type EndReason = "left" | "removed" | "expired" | "moved";
 
-/** What travels in the `#opp=` fragment: base64url(JSON). Never carries a member credential. */
-export type FragmentData = { s: string; i: string } | { s: string; h: string; n: number };
+/**
+ * What travels in the `#opp=` fragment. Never a member credential. An invite is the short code, with `@server` when it
+ * is not on the public server; an arrival (and invite links made before 0.3) is base64url(JSON).
+ */
+export type FragmentData = { s: string; i: string } | { s: string; h: string; n: number } | { s: string; c: string };
+
+const INVITE = /^([A-Za-z0-9]{6})(?:@(.+))?$/;
+
+export function inviteFragment(code: string, server: string): string {
+  if (server === PUBLIC_SERVER) return code;
+  return `${code}@${server.replace(/^https:\/\//, "")}`;
+}
 
 export function encodeFragment(data: FragmentData): string {
   return btoa(JSON.stringify(data)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
 export function decodeFragment(value: string): FragmentData | null {
+  const short = INVITE.exec(value);
+  if (short) {
+    const server = short[2] ?? PUBLIC_SERVER;
+    return { s: server.includes("://") ? server : `https://${server}`, c: short[1]!.toUpperCase() };
+  }
   try {
     const data = JSON.parse(atob(value.replaceAll("-", "+").replaceAll("_", "/")));
     if (typeof data?.s !== "string") return null;

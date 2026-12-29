@@ -13,6 +13,7 @@ import {
   type Session,
   decodeFragment,
   encodeFragment,
+  inviteFragment,
   safeUrl,
 } from "./protocol.ts";
 
@@ -256,7 +257,7 @@ export class Party {
     const fragment = invite.includes("#") ? new URLSearchParams(invite.slice(invite.indexOf("#") + 1)).get(FRAGMENT_KEY) : null;
     const data = fragment ? decodeFragment(fragment) : null;
     const server = this.#checkServer(data?.s ?? options.server ?? this.#options.server ?? this.#options.defaultServer);
-    const secret = data && "i" in data ? { invite: data.i } : { code: invite.trim().toUpperCase() };
+    const secret = data && "i" in data ? { invite: data.i } : { code: data && "c" in data ? data.c : invite.trim().toUpperCase() };
     const current = this.#state?.id ?? this.#away?.partyId;
     if (current && this.#saved?.server === server) {
       const found = await this.#request<{ partyId: string }>(server, "/invite/lookup", secret);
@@ -278,7 +279,7 @@ export class Party {
   async invite(): Promise<Invite & { url: string }> {
     const invite = await this.#authed<Invite>("/party/invite", {});
     const url = new URL(this.destination?.url ?? location.href);
-    url.hash = `${FRAGMENT_KEY}=${encodeFragment({ s: this.#saved!.server, i: invite.invite })}`;
+    url.hash = `${FRAGMENT_KEY}=${inviteFragment(invite.code, this.#saved!.server)}`;
     return { ...invite, url: url.href };
   }
 
@@ -404,8 +405,10 @@ export class Party {
           this.#enter(server, await this.#request<Session>(server, "/handoff/redeem", { handoff: data.h }));
           arrived = data.n;
         } else {
-          if (this.#saved?.server !== server || !(await this.#restore()) || !(await this.#sameInvite(server, data.i))) {
-            await this.join(`#${FRAGMENT_KEY}=${encodeFragment(data)}`);
+          const secret = "c" in data ? { code: data.c } : { invite: data.i };
+          if (this.#saved?.server !== server || !(await this.#restore()) || !(await this.#sameInvite(server, secret))) {
+            const value = "c" in data ? inviteFragment(data.c, server) : encodeFragment(data);
+            await this.join(`#${FRAGMENT_KEY}=${value}`);
           }
           invited = true;
         }
@@ -438,9 +441,9 @@ export class Party {
   }
 
   /** Is the saved session already in the party this invite is for? Joining again would seat this person twice. */
-  async #sameInvite(server: string, invite: string): Promise<boolean> {
+  async #sameInvite(server: string, secret: { invite: string } | { code: string }): Promise<boolean> {
     try {
-      const found = await this.#request<{ partyId: string }>(server, "/invite/lookup", { invite });
+      const found = await this.#request<{ partyId: string }>(server, "/invite/lookup", secret);
       return found.partyId === (this.#state?.id ?? this.#away?.partyId);
     } catch {
       return true; // a dead link must not throw away a working party

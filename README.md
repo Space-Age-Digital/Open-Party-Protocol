@@ -24,7 +24,7 @@ Multiplayer games, however, have a particular problem. Independently hosted game
 
 Open Party Protocol originated from a practical need at [FriendSlop.lol](https://friendslop.lol), where we want players to remain together as they move between our multiplayer games. Rather than build another proprietary party system, it makes more sense to open it up to other developers.
 
-The project includes a lightweight SDK and a customizable party bar that can be added to an existing browser game with a single script. Once the CDN is live, you can hand the integration documentation to your coding agent and make your game part of an interoperable network of independently hosted multiplayer games.
+The project includes a lightweight SDK and a customizable party bar that can be added to an existing browser game with a single script. With the CDN, you can hand the integration documentation to your coding agent and make your game part of an interoperable network of independently hosted multiplayer games.
 
 Much like the webrings of the early internet, compatible games can share audiences without giving up ownership of their distribution. Anyone can operate a party server, extend the party bar or build entirely new services around the protocol.
 
@@ -33,7 +33,7 @@ FriendSlop is a participant in this network, not a prerequisite for it.
 ## Add a party bar
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@5199075a5751cfb600a4b1401bfbcc3a28de4d76/cdn/party.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@f06e389adfdd2e44e1b40f13ada4a417d662a8a0/cdn/party.js"></script>
 <party-bar></party-bar>
 ```
 
@@ -42,7 +42,7 @@ The script is pinned to one commit, so it never changes under you. It uses the p
 ## Connect your game
 
 ```js
-import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@5199075a5751cfb600a4b1401bfbcc3a28de4d76/cdn/party.js";
+import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@f06e389adfdd2e44e1b40f13ada4a417d662a8a0/cdn/party.js";
 
 const party = await connect();
 party.on("connect", ({ group, member }) => joinRoom(group.id, member.username));
@@ -66,7 +66,7 @@ If the room must be private, [check membership on your server](docs/game-develop
   <button slot="actions" id="go">Next game</button>
 </party-bar>
 <script type="module">
-  import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@5199075a5751cfb600a4b1401bfbcc3a28de4d76/cdn/party.js";
+  import { connect } from "https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@f06e389adfdd2e44e1b40f13ada4a417d662a8a0/cdn/party.js";
   const party = await connect();
   go.onclick = () => party.travel("https://another-game.com");
 </script>
