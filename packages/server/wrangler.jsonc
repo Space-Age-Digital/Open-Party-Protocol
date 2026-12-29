@@ -11,7 +11,7 @@
     "public": {
       "name": "open-party-public",
       "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "PartyServer" }] },
-      "routes": [{ "pattern": "party.friendslop.lol", "custom_domain": true }]
+      "routes": [{ "pattern": "party.bigironbucket.com", "custom_domain": true }]
     }
   }
 }

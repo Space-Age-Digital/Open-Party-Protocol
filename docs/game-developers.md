@@ -2,7 +2,7 @@
 
 ## Install
 
-Script tag from a CDN, pinned to a tag or commit: `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<ref>/cdn/party.js` (SDK and bar) or `sdk.js` (SDK only). Hashes for `integrity` are in `cdn/integrity.json`. The script-tag builds use the public party server, `https://party.friendslop.lol`, unless you say otherwise with `<party-bar server="…">` or `connect({ server })`. Where the script is loaded from makes no difference (party servers on Node also serve both files). The npm package has no default.
+Script tag from a CDN, pinned to a tag or commit: `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<ref>/cdn/party.js` (SDK and bar) or `sdk.js` (SDK only). Hashes for `integrity` are in `cdn/integrity.json`. The script-tag builds use the public party server, `https://party.bigironbucket.com`, unless you say otherwise with `<party-bar server="…">` or `connect({ server })`. Where the script is loaded from makes no difference (party servers on Node also serve both files). The npm package has no default.
 npm (once published): `import { Party } from "@open-party/sdk"; const party = await Party.connect({ server })`.
 
 ## What `connect()` handles for you
