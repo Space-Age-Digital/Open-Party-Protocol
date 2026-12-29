@@ -29,6 +29,7 @@ export function route(parties: Parties, call: Call): unknown {
     case "/party/remove": parties.remove(auth(), body.memberId); return {};
     case "/party/host": parties.transferHost(auth(), body.memberId); return {};
     case "/party/travel": parties.travel(auth(), body.url); return {};
+    case "/party/destination": parties.setDestination(auth(), body.url); return {};
     case "/party/proof": return parties.proof(auth(), body.audience);
     default: throw new Refusal(404, "not_found", "No such endpoint.");
   }

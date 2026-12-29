@@ -128,6 +128,14 @@ describe("starting inside a game", () => {
   });
 });
 
+test("the host can update where the party is without moving it", async () => {
+  const made = (await call("/parties", { url: `${A}/?room=1` })).body;
+  const guest = (await call("/join", { code: made.party.code })).body;
+  assert.equal((await call("/party/destination", { url: `${A}/?room=2` }, guest.credential)).status, 403);
+  await call("/party/destination", { url: `${A}/?room=2` }, made.credential);
+  assert.deepEqual((await get(made.credential)).destination, { url: `${A}/?room=2`, seq: 1 });
+});
+
 describe("sites a member has left", () => {
   const move = async (to: string, credential: string, fromOrigin: string) => {
     const { handoff } = (await call("/handoff", { url: to }, credential, fromOrigin)).body;

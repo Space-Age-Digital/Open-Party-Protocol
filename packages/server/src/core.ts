@@ -209,6 +209,15 @@ export class Parties {
     this.#changed(auth.room);
   }
 
+  /** Where the party is now, without moving it: `seq` stays, so nobody is sent anywhere. */
+  setDestination(auth: Auth, url: unknown) {
+    this.#hostOnly(auth);
+    const target = safeUrl(url);
+    if (!target) throw new Refusal(400, "bad_request", "A destination must be an https URL.");
+    auth.room.destination = { url: target, seq: auth.room.destination?.seq ?? 0 };
+    this.#changed(auth.room);
+  }
+
   /** A one-use ticket that lets this member, and only this member, continue on the destination's origin. */
   handoff({ room, seat }: Auth, url: unknown): { handoff: string; expiresAt: number } {
     const target = safeUrl(url);

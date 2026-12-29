@@ -94,6 +94,29 @@ const RETRY_MS = [1_000, 3_000];
 const STALL_MS = 10_000;
 const transient = (error: PartyError) => ["network", "server_error", "rate_limited"].includes(error.code);
 
+// An invite or arrival is read the moment the SDK loads, before the game has a chance to rewrite its address.
+// It waits here, on the page, until something calls connect().
+const FRAGMENT = Symbol.for("open-party.fragment");
+const page = globalThis as unknown as Record<symbol, ReturnType<typeof decodeFragment> | undefined>;
+
+function capture() {
+  if (typeof location === "undefined") return;
+  const params = location.hash.slice(1).split("&");
+  const mine = params.find((p) => p.startsWith(`${FRAGMENT_KEY}=`));
+  if (!mine) return;
+  const rest = params.filter((p) => p !== mine).join("&");
+  history.replaceState(history.state, "", location.pathname + location.search + (rest ? `#${rest}` : ""));
+  page[FRAGMENT] = decodeFragment(mine.slice(FRAGMENT_KEY.length + 1));
+}
+capture();
+
+function takeCaptured() {
+  capture(); // the address may have gained one since the SDK loaded
+  const data = page[FRAGMENT];
+  page[FRAGMENT] = undefined;
+  return data;
+}
+
 export class Party {
   /** The page's one party connection. Safe to call from the game, the party bar and extensions alike. */
   static connect(options: PartyOptions = {}): Promise<Party> {
@@ -119,7 +142,7 @@ export class Party {
   #handlers = new Map<keyof PartyEvents, Set<Handler<never>>>();
   #wentTo = 0;
   #away: (Elsewhere & { server: string }) | null = null;
-  #going: { seq: number; done: Promise<void> } | null = null;
+  #going: { to: string; done: Promise<void> } | null = null;
   #travelError: PartyError | null = null;
   #stall: ReturnType<typeof setTimeout> | undefined;
 
@@ -299,19 +322,30 @@ export class Party {
     }
   }
 
+  /**
+   * Host only. Say where the party is now, without moving anyone: newcomers are sent there, and members get
+   * `destinationChanged` to act on (or not). For a game that changes room by itself.
+   */
+  async setDestination(url: string): Promise<void> {
+    const target = safeUrl(new URL(url, location.href).href);
+    if (!target) throw new PartyError("bad_request", `Cannot use ${url}: use an https URL.`);
+    await this.#authed("/party/destination", { url: target });
+  }
+
   /** Take this member to where the party is now. Also the way to retry after `travelFailed`. */
   follow(): Promise<void> {
     const destination = this.destination;
     if (!destination || !this.#saved) return Promise.resolve();
-    if (this.#going?.seq === destination.seq) return this.#going.done;
+    const to = `${destination.seq} ${destination.url}`;
+    if (this.#going?.to === to) return this.#going.done;
     const done = this.#follow(destination).finally(() => {
       this.#going = null;
     });
-    this.#going = { seq: destination.seq, done };
+    this.#going = { to, done };
     return done;
   }
 
-  async #follow(destination: Destination) {
+  async #follow(destination: Destination): Promise<void> {
     this.#travelError = null;
     const url = new URL(destination.url);
     // From a site you left behind there is nothing to hand over: your session is waiting at the destination.
@@ -321,7 +355,9 @@ export class Party {
         try {
           ({ handoff } = await this.#authed<{ handoff: string }>("/handoff", { url: destination.url }));
         } catch (error) {
-          if (this.destination?.seq !== destination.seq) return; // the party moved again; that move handles it
+          const now = this.destination;
+          if (now?.seq !== destination.seq) return; // the party moved again; that move handles it
+          if (now.url !== destination.url) return this.#follow(now); // same move, the game has since updated the address
           if (error instanceof PartyError && transient(error) && attempt < RETRY_MS.length) {
             await new Promise((resolve) => setTimeout(resolve, RETRY_MS[attempt]));
             continue;
@@ -359,7 +395,7 @@ export class Party {
   async #start() {
     let arrived: number | null = null;
     let invited = false;
-    const data = this.#takeFragment();
+    const data = takeCaptured();
     this.#saved = store.get();
     try {
       if (data) {
@@ -411,15 +447,6 @@ export class Party {
     }
   }
 
-  #takeFragment() {
-    if (typeof location === "undefined") return null;
-    const params = location.hash.slice(1).split("&");
-    const mine = params.find((p) => p.startsWith(`${FRAGMENT_KEY}=`));
-    if (!mine) return null;
-    const rest = params.filter((p) => p !== mine).join("&");
-    history.replaceState(history.state, "", location.pathname + location.search + (rest ? `#${rest}` : ""));
-    return decodeFragment(mine.slice(FRAGMENT_KEY.length + 1));
-  }
 
   #checkServer(server: string | undefined): string {
     if (!server) throw new PartyError("no_server", "No party server. Pass Party.connect({ server }) or <party-bar server>.");
@@ -529,7 +556,8 @@ export class Party {
     }
     const moved = previous !== null && next.destination !== null && next.destination.seq > (previous.destination?.seq ?? 0);
     if (moved) this.#travelError = null;
-    if (moved) this.#emit("destinationChanged", next.destination!);
+    // Also when only the address changed (setDestination): that moves nobody, and the game decides what to do.
+    if (moved || (previous && next.destination && next.destination.url !== previous.destination?.url)) this.#emit("destinationChanged", next.destination!);
     this.#emit("change", next);
     if (moved && this.#options.follow !== false && next.destination!.seq > this.#wentTo) {
       this.#wentTo = next.destination!.seq;

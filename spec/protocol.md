@@ -25,7 +25,7 @@ All endpoints are under `/opp/v1` on the server's base URL. Servers MUST use HTT
 
 - `revision` MUST increase with every change. Clients MUST ignore a snapshot not newer than the one they hold.
 - Exactly one member is host. `members[].host` MUST be derived from `host`.
-- `destination` is the page the party was created on, if the creator sent one, otherwise `null` until the first travel. `seq` MUST increase on every travel.
+- `destination` is the page the party was created on, if the creator sent one, otherwise `null` until the first travel. `seq` MUST increase on every travel. `/party/destination` changes `url` and MUST NOT change `seq` (0 if there was no destination); clients follow only when `seq` increases.
 - `code` is the current short invite code.
 - `removed` lists recently removed members (not those who left).
 - Member ids are temporary and unique within a party. Usernames MAY repeat. Servers MUST bound their length and strip control and format characters; the reference server allows 24 code points and assigns one if empty.
@@ -51,6 +51,7 @@ Non-2xx responses are `{ "error": { "code", "message" } }` with code one of `bad
 | `POST /party/remove` | host | `{ memberId }` (not self) | `{}` |
 | `POST /party/host` | host | `{ memberId }` | `{}` |
 | `POST /party/travel` | host | `{ url }` | `{}` |
+| `POST /party/destination` | host | `{ url }` | `{}` |
 | `POST /handoff` | member | `{ url }`, equal to the current destination | `{ handoff, expiresAt }` |
 | `POST /handoff/redeem` | anyone | `{ handoff }` | session for the same member |
 | `POST /party/proof` | member | `{ audience }` | `{ proof, expiresAt }` |

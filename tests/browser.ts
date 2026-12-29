@@ -133,6 +133,32 @@ test("a second party server, a branded bar, and a game that fails to start", asy
   assert.equal(demo.servers[1]!.parties.size, 1);
 });
 
+test("a game may rewrite its address, and may move rooms without moving the party", async () => {
+  const headless = `${demo.links.catalogue}headless`;
+  const host = await person();
+  await host.goto(headless);
+  type Shared = Record<symbol, { party: { setDestination(u: string): Promise<void>; invite(): Promise<{ url: string }>; on(e: string, f: (d: { url: string }) => void): void; destination: { url: string } } }>;
+  await host.getByRole("button", { name: "Start a party" }).click();
+  await host.locator("#out", { hasText: "* " }).waitFor();
+  const link = await host.evaluate(async () => (await (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.invite()).url);
+
+  // The game wipes the fragment before it ever calls connect(): the SDK already has the invite.
+  const guest = await person();
+  await guest.route(headless, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace("const party = await connect(", "history.replaceState(null, '', location.pathname); const party = await connect(");
+    await route.fulfill({ response, body });
+  });
+  await guest.goto(link);
+  await guest.locator("#out", { hasText: "* " }).waitFor();
+
+  // The host changes room: the guest is told, and stays put until its game decides otherwise.
+  await guest.evaluate(() => (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.on("destinationChanged", (d) => Object.assign(window, { told: d.url })));
+  await host.evaluate((url) => (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.setDestination(url), `${headless}?room=2`);
+  await guest.waitForFunction(() => (window as unknown as { told?: string }).told?.endsWith("?room=2"));
+  assert.equal(guest.url(), headless);
+});
+
 test("headless SDK needs no party bar", async () => {
   const page = await person();
   await page.goto(`${demo.links.catalogue}headless`);
