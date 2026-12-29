@@ -66,7 +66,8 @@ export interface BarOptions {
   avatar?: ((member: Member) => string | null | undefined) | string[];
   /** The pencil (rename yourself) and X (host: remove) beside names. Off moves both into the row's dropdown. */
   playerIcons?: boolean;
-  hide?: Array<"invite" | "code" | "leave" | "reset" | "rename">;
+  /** "actions" is each player's dropdown. Hiding "code" also removes the one-tap invite. */
+  hide?: Array<"actions" | "code" | "leave" | "reset" | "rename">;
   /** Your game's own room, shown until there is a party. */
   roomCode?: string;
   roomLink?: string;
@@ -146,8 +147,9 @@ button:hover, .link:hover { background:color-mix(in srgb, var(--party-fg) 10%, t
 .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .row .avatar { margin-right:2px; }
 .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.drop { box-sizing:border-box; flex:1 0 100%; display:grid; gap:4px; padding-left:calc(var(--party-avatar-size) + 8px); }
-.drop button { text-align:left; border-radius:8px; }
+/* A player's actions float above everything, only as wide as they need. */
+.drop { position:fixed; inset:auto; margin:0; box-sizing:border-box; width:max-content; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow:auto; display:grid; gap:2px; padding:4px; color:var(--party-fg); background:var(--party-bg); border:1px solid var(--party-border); border-radius:10px; box-shadow:0 8px 24px #0005; z-index:3; }
+.drop button { text-align:left; border-color:transparent; border-radius:6px; }
 input { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:8px; min-height:32px; padding:0 8px; min-width:0; width:100%; }
 .line { display:flex; gap:6px; }
 .row .line { flex:1; min-width:0; }
@@ -173,7 +175,6 @@ const HTML = `
 </div>
 <div class="panel" part="panel" hidden role="dialog">
   <p class="note" data-status></p>
-  <button data-in data-act="invite" data-hide="invite" part="button"></button>
   <button data-act="start" data-start part="button" hidden></button>
   <form class="line" data-join data-out><input name="code" autocomplete="off" required><button></button></form>
   <ul class="rows" data-in data-rows></ul>
@@ -193,7 +194,7 @@ const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
  * Slots: logo, actions, menu, and member-<id> (laid over that member's avatar).
  * Set `bar.options` (see BarOptions) for the common things; slots and CSS for the rest.
  * Attributes: server, servers (party servers this site accepts), layout, position, theme="dark", room-code, room-link,
- * hide="invite code leave reset rename".
+ * hide="actions code leave reset rename".
  */
 export class PartyBar extends Base {
   static observedAttributes = ["room-code", "room-link", "hide", "position", "layout"];
@@ -284,6 +285,9 @@ export class PartyBar extends Base {
       this.#options = early;
     }
     this.#small?.addEventListener("change", this.#reserve);
+    document.addEventListener("pointerdown", this.#dismiss);
+    addEventListener("resize", this.#dismiss);
+    addEventListener("scroll", this.#dismiss, true);
     if (!this.#root) {
       this.#root = this.attachShadow({ mode: "open" });
       this.#root.innerHTML = `<style>${CSS}</style>${HTML}`;
@@ -294,6 +298,7 @@ export class PartyBar extends Base {
         });
       }
       this.#root.addEventListener("click", (event) => void this.#click(event));
+      this.#find(".panel").addEventListener("scroll", () => this.#dismiss());
       this.#root.addEventListener("submit", (event) => void this.#submit(event));
       this.#root.addEventListener("keydown", (event) => {
         if ((event as KeyboardEvent).key !== "Escape") return;
@@ -330,6 +335,9 @@ export class PartyBar extends Base {
 
   disconnectedCallback() {
     this.#small?.removeEventListener("change", this.#reserve);
+    document.removeEventListener("pointerdown", this.#dismiss);
+    removeEventListener("resize", this.#dismiss);
+    removeEventListener("scroll", this.#dismiss, true);
     this.#reserve();
     for (const stop of this.#stop) stop();
     this.#stop = [];
@@ -375,6 +383,10 @@ export class PartyBar extends Base {
   async #click(event: Event) {
     const button = (event.target as Element).closest?.<HTMLElement>("[data-act]");
     const party = this.party;
+    if (this.#expanded && button?.dataset.act !== "more" && !(event.target as Element).closest?.(".drop")) {
+      this.#expanded = "";
+      this.#render();
+    }
     if (!button || !party) return;
     const { act, member: id } = button.dataset;
     const member = party.members.find((m) => m.id === id);
@@ -392,7 +404,6 @@ export class PartyBar extends Base {
     if (act === "custom" || act === "host" || act === "remove") this.#expanded = "";
     await this.#run(async () => {
       if (act === "start") await party.create();
-      else if (act === "invite") await this.#copyInvite(party);
       else if (act === "follow") await party.follow();
       else if (act === "copy-code") await this.#copyCode(party);
       else if (act === "leave") await party.leave();
@@ -464,6 +475,25 @@ export class PartyBar extends Base {
     });
   }
 
+  /** Puts the open dropdown under its button, or over it when there is no room below. */
+  #place() {
+    const drop = this.#root!.querySelector<HTMLElement>(".drop");
+    if (!drop || this.#find(".panel").hidden) return;
+    if (drop.popover && !drop.matches(":popover-open")) drop.showPopover();
+    const anchor = drop.previousElementSibling!.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = drop;
+    const below = anchor.bottom + 4;
+    drop.style.left = `${Math.max(8, Math.min(anchor.right - width, innerWidth - width - 8))}px`;
+    drop.style.top = `${below + height > innerHeight - 8 ? Math.max(8, anchor.top - height - 4) : below}px`;
+  }
+
+  /** Anything that moves the button, or a tap elsewhere, closes the dropdown. */
+  #dismiss = (event?: Event) => {
+    if (!this.#expanded || (event && event.composedPath().some((n) => n instanceof Element && (n.matches(".drop") || (event.type === "pointerdown" && n === this))))) return;
+    this.#expanded = "";
+    this.#render();
+  };
+
   get #roomCode() {
     return this.#options.roomCode ?? this.getAttribute("room-code");
   }
@@ -527,7 +557,6 @@ export class PartyBar extends Base {
     };
     words(".start", "start");
     words("[data-start]", "start");
-    words('.panel [data-act="invite"]', "invite");
     words('[data-act="reset"]', "newInvite");
     words('[data-act="leave"]', "leave");
     words("[data-join] button", "join");
@@ -614,19 +643,22 @@ export class PartyBar extends Base {
         if (canRemove && !icons) menu.push(button(this.#label("remove"), "remove", m));
         if (canRename && icons && !this.#renaming) row.append(button(this.#label("rename"), "rename", m, { icon: PENCIL }));
         if (canRemove && icons) row.append(button(this.#label("remove"), "remove", m, { icon: CROSS }));
-        if (menu.length) {
+        if (menu.length && !hidden.includes("actions")) {
           const more = button(this.#label("more"), "more", m, { icon: DOTS });
           more.setAttribute("aria-expanded", String(this.#expanded === m.id));
           row.append(more);
           if (this.#expanded === m.id) {
             const drop = el("div", { className: "drop" }, ...menu);
             drop.setAttribute("part", "dropdown");
+            // The top layer, where supported, so no ancestor can clip or offset it.
+            if ("showPopover" in drop) drop.popover = "manual";
             row.append(drop);
           }
         }
         return row;
       }),
     );
+    this.#place();
     if (focus) root.querySelector<HTMLElement>(`[data-key="${CSS_ESCAPE(focus)}"]`)?.focus();
   }
 }

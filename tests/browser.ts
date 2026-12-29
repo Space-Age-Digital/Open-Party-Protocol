@@ -32,15 +32,8 @@ const menu = async (page: Page) => {
   const toggle = bar(page).getByRole("button", { name: "Party menu" });
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
 };
-const inviteLink = async (page: Page) => {
-  await menu(page);
-  await bar(page).getByRole("button", { name: "Copy invite link", exact: true }).click();
-  const link = bar(page).locator("[data-link]");
-  await link.waitFor();
-  const value = await link.inputValue();
-  await page.keyboard.press("Escape");
-  return value;
-};
+const inviteLink = (page: Page) =>
+  page.evaluate(async () => (await (globalThis as never as Record<symbol, { party: { invite(): Promise<{ url: string }> } }>)[Symbol.for("open-party.instance")]!.party.invite()).url);
 const lines = (page: Page, text: string) => page.locator("#players li", { hasText: text }).first().waitFor();
 
 test("a party travels between games, survives refreshes, and enforces removal", async () => {
@@ -192,6 +185,14 @@ test("the common things are options: place, words, pictures, buttons and host fi
   await count(guest, 2);
   await menu(host);
   assert.equal(await bar(host).locator("[part=player-icon][aria-label^=Remove]").count(), 0, "icons are off");
+  // The dropdown floats: opening it moves nothing, and it is only as wide as what is in it.
+  const rows = () => bar(host).locator(".row").evaluateAll((all) => all.map((r) => r.getBoundingClientRect().top));
+  const before = await rows();
+  await bar(host).getByRole("button", { name: /^More:/ }).last().click();
+  assert.deepEqual(await rows(), before);
+  assert.ok((await bar(host).locator(".drop").boundingBox())!.width < 200);
+  await bar(host).locator(".panel [data-status]").click({ force: true });
+  await bar(host).locator(".drop").waitFor({ state: "detached" });
   await bar(host).getByRole("button", { name: /^More:/ }).last().click();
   await bar(host).getByRole("button", { name: /^Make host:/ }).click();
   await host.waitForFunction(() => document.querySelector("party-bar")!.shadowRoot!.querySelector(".row .name")!.textContent!.includes("· host"));

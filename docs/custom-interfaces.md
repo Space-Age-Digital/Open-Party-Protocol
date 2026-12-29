@@ -13,7 +13,7 @@ bar.options = {
   logo: "/logo.svg", logoLink: "/", title: "My Game",
   avatar: (member) => `/avatars/${member.username[0].toLowerCase()}.webp`, // or a list of image URLs
   playerIcons: true,     // pencil (rename) and X (host: remove); false moves them into each player's dropdown
-  hide: ["reset"],       // "invite", "code", "leave", "reset", "rename"
+  hide: ["reset"],       // "actions" (player dropdowns), "code", "leave", "reset", "rename"
   roomCode: "WXYZ", roomLink: "https://my.game/?room=WXYZ",
   links: [{ label: "Back to home", url: "/" }],
   labels: { party: "Fiesta", start: "Empezar" },

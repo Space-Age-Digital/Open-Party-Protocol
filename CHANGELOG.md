@@ -9,7 +9,7 @@
 - `setDestination(url)` updates where the party is without moving anyone.
 - Invites are read when the SDK loads, so a game rewriting its address cannot lose them.
 - `bar.options` for layout, position, colors, logo, title, avatars, player icons, words and links.
-- Each player's actions are in a dropdown; host listed first; code or party button on the far right before ⋯.
+- Each player's actions are in a floating dropdown (`hide: ["actions"]` removes it); tapping the code is how you invite; host listed first; code or party button on the far right before ⋯.
 - The host crown is a Phosphor icon.
 - CDN builds in `cdn/`, and a Cloudflare version of the server.
 - Breaking: the party server is no longer inferred from where the script was loaded. The script-tag builds default to the public server; `server` overrides it.
