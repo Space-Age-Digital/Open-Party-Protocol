@@ -118,6 +118,85 @@ describe("travel and handoff", () => {
   });
 });
 
+describe("starting inside a game", () => {
+  test("the party starts where its creator is, and members can read the code", async () => {
+    const made = (await call("/parties", { url: `${A}/play?mode=2` })).body;
+    assert.deepEqual(made.party.destination, { url: `${A}/play?mode=2`, seq: 1 });
+    assert.match(made.party.code, /^[A-Z2-9]{6}$/);
+    assert.equal((await call("/join", { code: made.party.code }, undefined, B)).body.party.destination.url, `${A}/play?mode=2`);
+    assert.equal((await call("/parties", { url: "javascript:alert(1)" })).status, 400);
+  });
+});
+
+test("the host can update where the party is without moving it", async () => {
+  const made = (await call("/parties", { url: `${A}/?room=1` })).body;
+  const guest = (await call("/join", { code: made.party.code })).body;
+  assert.equal((await call("/party/destination", { url: `${A}/?room=2` }, guest.credential)).status, 403);
+  await call("/party/destination", { url: `${A}/?room=2` }, made.credential);
+  assert.deepEqual((await get(made.credential)).destination, { url: `${A}/?room=2`, seq: 1 });
+});
+
+describe("sites a member has left", () => {
+  const move = async (to: string, credential: string, fromOrigin: string) => {
+    const { handoff } = (await call("/handoff", { url: to }, credential, fromOrigin)).body;
+    return (await call("/handoff/redeem", { handoff }, undefined, new URL(to).origin)).body;
+  };
+
+  test("an earlier site's credential and proofs stop working", async () => {
+    const { host, guest } = await partyOfTwo();
+    const before = (await call("/party/proof", { audience: A }, host.credential)).body.proof;
+    await call("/party/travel", { url: `${B}/` }, host.credential);
+    const arrived = await move(`${B}/`, host.credential, A);
+    for (const [path, body] of [
+      ["/party", undefined],
+      ["/party/invite", {}],
+      ["/party/proof", { audience: B }],
+      ["/party/travel", { url: "https://evil.example/" }],
+      ["/party/remove", { memberId: guest.memberId }],
+      ["/handoff", { url: `${B}/` }],
+      ["/party/leave", {}],
+    ] as const) {
+      const refused = await call(path, body, host.credential);
+      assert.equal(refused.body.error?.code, "elsewhere", path);
+      assert.equal(refused.body.error.destination, `${B}/`);
+      assert.equal(refused.body.members, undefined);
+    }
+    assert.equal((await call("/verify", { proof: before, audience: A })).body.valid, false);
+    assert.equal((await call("/party", undefined, arrived.credential, B)).status, 200);
+    // The other member has not moved, so theirs still works.
+    assert.equal((await call("/party", undefined, guest.credential)).status, 200);
+  });
+
+  test("one handoff at a time, and arriving voids the rest", async () => {
+    const { host } = await partyOfTwo();
+    await call("/party/travel", { url: `${B}/` }, host.credential);
+    const first = (await call("/handoff", { url: `${B}/` }, host.credential)).body.handoff;
+    const second = (await call("/handoff", { url: `${B}/` }, host.credential)).body.handoff;
+    assert.equal((await call("/handoff/redeem", { handoff: first }, undefined, B)).status, 401);
+    assert.equal((await call("/handoff/redeem", { handoff: second }, undefined, B)).status, 200);
+  });
+
+  test("a service only accepts proofs asked for by pages it allows", async () => {
+    const { guest } = await partyOfTwo();
+    // The page on A asks for a proof naming game B: B must not take it for one of its own players.
+    const { proof } = (await call("/party/proof", { audience: B }, guest.credential)).body;
+    assert.equal(await verifyMember({ server: base, proof, audience: B, servers: "*" }), null);
+    assert.equal((await verifyMember({ server: base, proof, audience: B, servers: "*", origins: [A] }))?.origin, A);
+    assert.equal((await verifyMember({ server: base, proof, audience: B, servers: "*", origins: "*" }))?.memberId, guest.memberId);
+  });
+});
+
+test("a saved party works again after the server's memory is lost", { skip: Boolean(external) }, () => {
+  const first = new Parties();
+  const host = first.create("Alex", A, `${A}/`);
+  const second = new Parties();
+  second.import(first.export(host.party.id)!);
+  assert.equal(second.authenticate(host.credential, A).seat.username, "Alex");
+  assert.equal(second.join({ code: host.party.code }, B).party.members.length, 2);
+  first.leave(first.authenticate(host.credential, A));
+  assert.equal(first.export(host.party.id), null);
+});
+
 describe("service verification", () => {
   test("audience and server allowlist", async () => {
     const { guest } = await partyOfTwo();

@@ -7,7 +7,7 @@
 <pre id="out">Not in a party.</pre>
 <script type="module">
   import { connect } from "{{PARTY}}/sdk.js";
-  const party = await connect();
+  const party = await connect({ server: "{{PARTY}}" });
   const show = () => (out.textContent = party.inParty ? party.members.map((m) => (m.host ? "* " : "  ") + m.username).join("\n") : "Not in a party.");
   party.on("change", show);
   show();

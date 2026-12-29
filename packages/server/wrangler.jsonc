@@ -1,0 +1,17 @@
+// `npx wrangler deploy` from this folder, after `npm run build` at the root.
+// Cost: nothing while idle (the object hibernates); fits Cloudflare's free plan at testing scale. Remove with `npx wrangler delete`.
+{
+  "name": "open-party",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-10-09",
+  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "PartyServer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PartyServer"] }],
+  // The public server: `wrangler deploy --env public`. Forks deploy without --env and need none of this.
+  "env": {
+    "public": {
+      "name": "open-party-public",
+      "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "PartyServer" }] },
+      "routes": [{ "pattern": "party.bigironbucket.com", "custom_domain": true }]
+    }
+  }
+}

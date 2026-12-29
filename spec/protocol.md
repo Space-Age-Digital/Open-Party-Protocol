@@ -16,6 +16,7 @@ All endpoints are under `/opp/v1` on the server's base URL. Servers MUST use HTT
   "id": "opaque",
   "revision": 12,
   "host": "member-id",
+  "code": "ABC234",
   "members": [{ "id": "member-id", "username": "Alex", "host": true, "connected": true }],
   "destination": { "url": "https://game.example.com/", "seq": 3 },
   "removed": ["member-id"]
@@ -24,13 +25,14 @@ All endpoints are under `/opp/v1` on the server's base URL. Servers MUST use HTT
 
 - `revision` MUST increase with every change. Clients MUST ignore a snapshot not newer than the one they hold.
 - Exactly one member is host. `members[].host` MUST be derived from `host`.
-- `destination` is `null` until the first travel. `seq` MUST increase on every travel.
+- `destination` is the page the party was created on, if the creator sent one, otherwise `null` until the first travel. `seq` MUST increase on every travel. `/party/destination` changes `url` and MUST NOT change `seq` (0 if there was no destination); clients follow only when `seq` increases.
+- `code` is the current short invite code.
 - `removed` lists recently removed members (not those who left).
 - Member ids are temporary and unique within a party. Usernames MAY repeat. Servers MUST bound their length and strip control and format characters; the reference server allows 24 code points and assigns one if empty.
 
 ## Errors
 
-Non-2xx responses are `{ "error": { "code", "message" } }` with code one of `bad_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `invalid_invite` (404), `invalid_handoff` (401), `party_full` (409), `rate_limited` (429), `server_error` (500, 503).
+Non-2xx responses are `{ "error": { "code", "message" } }` with code one of `bad_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `invalid_invite` (404), `invalid_handoff` (401), `party_full` (409), `rate_limited` (429), `server_error` (500, 503), `elsewhere` (403; see "One live origin").
 
 ## Operations
 
@@ -38,7 +40,7 @@ Non-2xx responses are `{ "error": { "code", "message" } }` with code one of `bad
 
 | Request | Who | Body | Response |
 | --- | --- | --- | --- |
-| `POST /parties` | anyone | `{ username? }` | session; creator is host |
+| `POST /parties` | anyone | `{ username?, url? }` | session; creator is host |
 | `POST /join` | anyone | `{ invite` or `code, username? }` | session |
 | `POST /invite/lookup` | anyone | `{ invite` or `code }` | `{ partyId }` |
 | `GET /party` | member | | snapshot |
@@ -49,6 +51,7 @@ Non-2xx responses are `{ "error": { "code", "message" } }` with code one of `bad
 | `POST /party/remove` | host | `{ memberId }` (not self) | `{}` |
 | `POST /party/host` | host | `{ memberId }` | `{}` |
 | `POST /party/travel` | host | `{ url }` | `{}` |
+| `POST /party/destination` | host | `{ url }` | `{}` |
 | `POST /handoff` | member | `{ url }`, equal to the current destination | `{ handoff, expiresAt }` |
 | `POST /handoff/redeem` | anyone | `{ handoff }` | session for the same member |
 | `POST /party/proof` | member | `{ audience }` | `{ proof, expiresAt }` |
@@ -56,11 +59,19 @@ Non-2xx responses are `{ "error": { "code", "message" } }` with code one of `bad
 
 Times are milliseconds since the Unix epoch.
 
-`POST /verify` returns `{ "valid": false }`, or `{ "valid": true, partyId, memberId, username, host, revision, expiresAt }`.
+`POST /verify` returns `{ "valid": false }`, or `{ "valid": true, partyId, memberId, username, host, revision, expiresAt, origin }`, where `origin` is the web origin of the page that requested the proof.
 
 `code` is a short, case-insensitive form of the invite, for typing. It is an invitation, not a credential.
 
 A destination MUST be an absolute `https` URL (loopback `http` allowed) without user info.
+
+## One live origin
+
+The server MUST record the `Origin` each credential was issued to. A member's **live origin** is the one of their most recently issued credential (create, join or redeem). A request authenticated with a credential of any other origin MUST be refused with `elsewhere`, and the error object carries `partyId` and `destination` (string or null) and nothing else about the party.
+
+When a member's live origin changes, the server MUST discard their proofs, and close their sockets from other origins after sending `{"type":"elsewhere","partyId":…,"destination":…}`. A client that receives `elsewhere` keeps its credential and, if asked to return, navigates to `destination` without a handoff.
+
+A server MUST keep at most one unredeemed handoff per member, and discard it when one is redeemed.
 
 ## Updates
 
@@ -87,9 +98,11 @@ Context travels in the URL fragment as `opp=<base64url JSON>`, alongside any oth
 
 A client MUST remove `opp` from the address bar (without adding history) before doing anything else, and MUST NOT put a credential in a URL.
 
+A client SHOULD send its page as `url` when creating a party.
+
 To follow travel, a client calls `POST /handoff` for the destination and navigates there with the arrival fragment. The arriving client redeems it. If the party's `destination.seq` is then greater than `n`, it SHOULD follow again.
 
-A client SHOULD follow when it sees `seq` increase while connected, and when it joins by invite on a page other than the destination. It SHOULD NOT redirect merely because a page was loaded elsewhere.
+A client SHOULD follow when it sees `seq` increase while connected, and when it joins by link or code on a page other than the destination. It SHOULD NOT redirect merely because a page was loaded elsewhere.
 
 ## Versioning
 

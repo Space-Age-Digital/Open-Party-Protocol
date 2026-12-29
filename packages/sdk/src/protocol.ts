@@ -24,6 +24,8 @@ export interface PartySnapshot {
   revision: number;
   host: string;
   members: Member[];
+  /** The current short invite code. Members may show it; it is an invitation, not a credential. */
+  code: string;
   destination: Destination | null;
   /** Ids of members who were removed (not those who left). */
   removed: string[];
@@ -48,7 +50,7 @@ export interface Proof {
 
 export type Verification =
   | { valid: false }
-  | { valid: true; partyId: string; memberId: string; username: string; host: boolean; revision: number; expiresAt: number };
+  | { valid: true; partyId: string; memberId: string; username: string; host: boolean; revision: number; expiresAt: number; origin: string };
 
 export type ErrorCode =
   | "bad_request"
@@ -58,11 +60,21 @@ export type ErrorCode =
   | "invalid_invite"
   | "invalid_handoff"
   | "party_full"
+  | "elsewhere"
   | "rate_limited"
   | "server_error";
 
-export type ServerMessage = { type: "party"; party: PartySnapshot } | { type: "end"; reason: EndReason };
-export type EndReason = "left" | "removed" | "expired";
+/** What a member's earlier site is told once they have moved on: enough to get back, and nothing else. */
+export interface Elsewhere {
+  partyId: string;
+  destination: string | null;
+}
+
+export type ServerMessage =
+  | { type: "party"; party: PartySnapshot }
+  | { type: "end"; reason: Exclude<EndReason, "moved"> }
+  | ({ type: "elsewhere" } & Elsewhere);
+export type EndReason = "left" | "removed" | "expired" | "moved";
 
 /** What travels in the `#opp=` fragment: base64url(JSON). Never carries a member credential. */
 export type FragmentData = { s: string; i: string } | { s: string; h: string; n: number };

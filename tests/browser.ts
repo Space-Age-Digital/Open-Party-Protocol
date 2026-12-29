@@ -32,14 +32,8 @@ const menu = async (page: Page) => {
   const toggle = bar(page).getByRole("button", { name: "Party menu" });
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
 };
-const inviteLink = async (page: Page) => {
-  await bar(page).getByRole("button", { name: "Copy invite link" }).click();
-  const link = bar(page).locator("[data-link]");
-  await link.waitFor();
-  const value = await link.inputValue();
-  await page.keyboard.press("Escape");
-  return value;
-};
+const inviteLink = (page: Page) =>
+  page.evaluate(async () => (await (globalThis as never as Record<symbol, { party: { invite(): Promise<{ url: string }> } }>)[Symbol.for("open-party.instance")]!.party.invite()).url);
 const lines = (page: Page, text: string) => page.locator("#players li", { hasText: text }).first().waitFor();
 
 test("a party travels between games, survives refreshes, and enforces removal", async () => {
@@ -69,6 +63,7 @@ test("a party travels between games, survives refreshes, and enforces removal", 
   // Extension: a button in the bar, a ring on every avatar, an action per member.
   assert.equal(await alex.locator("party-bar [data-voice]").count(), 2);
   await menu(alex);
+  await bar(alex).getByRole("button", { name: /^More:/ }).first().click();
   await bar(alex).getByRole("button", { name: /^Mute:/ }).click();
   await alex.locator("party-bar [data-voice=muted]").waitFor({ state: "attached" });
   await alex.keyboard.press("Escape");
@@ -130,6 +125,77 @@ test("a second party server, a branded bar, and a game that fails to start", asy
     await count(page, 2);
   }
   assert.equal(demo.servers[1]!.parties.size, 1);
+});
+
+test("a game may move rooms without moving the party", async () => {
+  const headless = `${demo.links.catalogue}headless`;
+  const host = await person();
+  await host.goto(headless);
+  type Shared = Record<symbol, { party: { setDestination(u: string): Promise<void>; invite(): Promise<{ url: string }>; on(e: string, f: (d: { url: string }) => void): void; destination: { url: string } } }>;
+  await host.getByRole("button", { name: "Start a party" }).click();
+  await host.locator("#out", { hasText: "* " }).waitFor();
+  const link = await host.evaluate(async () => (await (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.invite()).url);
+
+  const guest = await person();
+  await guest.goto(link);
+  await guest.locator("#out", { hasText: "* " }).waitFor();
+
+  // The host changes room: the guest is told, and stays put until its game decides otherwise.
+  await guest.evaluate(() => (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.on("destinationChanged", (d) => Object.assign(window, { told: d.url })));
+  await host.evaluate((url) => (globalThis as unknown as Shared)[Symbol.for("open-party.instance")]!.party.setDestination(url), `${headless}?room=2`);
+  await guest.waitForFunction(() => (window as unknown as { told?: string }).told?.endsWith("?room=2"));
+  assert.equal(guest.url(), headless);
+});
+
+test("the common things are options: place, words, pictures, buttons and host first", async () => {
+  const host = await person();
+  await host.goto(demo.links.catalogue);
+  await bar(host).evaluate((el) => {
+    Object.assign(el, {
+      options: {
+        position: "bottom",
+        title: "My Game",
+        background: "rgb(1, 2, 3)",
+        playerIcons: false,
+        labels: { start: "Gather friends" },
+        avatar: (m: { username: string }) => `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><title>${m.username}</title></svg>`,
+      },
+    });
+  });
+  // The game's room can change at any time.
+  const chip = bar(host).locator("[data-act=copy-code]");
+  for (const roomCode of ["AAAA", "BBBB"]) {
+    await bar(host).evaluate((el, roomCode) => {
+      const b = el as unknown as { options: object };
+      b.options = { ...b.options, roomCode };
+    }, roomCode);
+    assert.equal(await chip.textContent(), `Room ${roomCode}`);
+  }
+  await menu(host);
+  await bar(host).getByRole("button", { name: "Gather friends" }).click();
+  await count(host, 1);
+  assert.equal(await bar(host).locator(".title").textContent(), "My Game");
+  assert.equal(await bar(host).locator("[part=bar]").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(1, 2, 3)");
+  assert.ok((await host.evaluate(() => document.documentElement.style.getPropertyValue("--party-bar-bottom"))).endsWith("px"));
+  assert.equal(await bar(host).locator("[part=member] img").count(), 1);
+
+  // Hand the host to the second to join: they move to the top of the list.
+  const guest = await person();
+  await guest.goto(await inviteLink(host));
+  await count(guest, 2);
+  await menu(host);
+  assert.equal(await bar(host).locator("[part=player-icon][aria-label^=Remove]").count(), 0, "icons are off");
+  // The dropdown floats: opening it moves nothing, and it is only as wide as what is in it.
+  const rows = () => bar(host).locator(".row").evaluateAll((all) => all.map((r) => r.getBoundingClientRect().top));
+  const before = await rows();
+  await bar(host).getByRole("button", { name: /^More:/ }).last().click();
+  assert.deepEqual(await rows(), before);
+  assert.ok((await bar(host).locator(".drop").boundingBox())!.width < 200);
+  await bar(host).locator(".panel").click({ position: { x: 4, y: 4 } });
+  await bar(host).locator(".drop").waitFor({ state: "detached" });
+  await bar(host).getByRole("button", { name: /^More:/ }).last().click();
+  await bar(host).getByRole("button", { name: /^Make host:/ }).click();
+  await host.waitForFunction(() => document.querySelector("party-bar")!.shadowRoot!.querySelector(".row .name")!.textContent!.includes("· host"));
 });
 
 test("headless SDK needs no party bar", async () => {

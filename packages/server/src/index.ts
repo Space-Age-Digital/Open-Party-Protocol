@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { PREFIX } from "@open-party/sdk/protocol";
 import { WebSocket, WebSocketServer } from "ws";
 import { type Limits, Parties, Refusal } from "./core.ts";
+import { errorBody, rateLimiter, refusedHello, route } from "./routes.ts";
 
 export { DEFAULTS, type Limits, Parties, Refusal, cleanName } from "./core.ts";
 
@@ -17,13 +18,10 @@ export interface ServerOptions {
   sweepMs?: number;
 }
 
-const GUESSABLE = new Set(["/parties", "/join", "/invite/lookup", "/handoff/redeem"]);
-
 export async function startServer(options: ServerOptions = {}) {
   const parties = new Parties(options.limits);
-  const sockets = new Map<WebSocket, { party: string; member: string }>();
-  const budget = options.ratePerMinute ?? 30;
-  let used = new Map<string, number>();
+  const sockets = new Map<WebSocket, { party: string; member: string; origin: string }>();
+  const limiter = rateLimiter(options.ratePerMinute ?? 30);
 
   parties.onChange = (partyId) => {
     const message = JSON.stringify({ type: "party", party: parties.snapshot(partyId) });
@@ -38,17 +36,18 @@ export async function startServer(options: ServerOptions = {}) {
     }
   };
 
+  parties.onMove = (partyId, memberId, origin, elsewhere) => {
+    for (const [socket, who] of sockets) {
+      if (who.party !== partyId || who.member !== memberId || who.origin === origin) continue;
+      sockets.delete(socket);
+      socket.send(JSON.stringify({ type: "elsewhere", ...elsewhere }));
+      socket.close(4002, "elsewhere");
+      parties.disconnect(partyId, memberId);
+    }
+  };
+
   const address = (request: IncomingMessage) =>
     (options.trustProxy && String(request.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim()) || request.socket.remoteAddress || "";
-
-  const spend = (request: IncomingMessage, path: string) => {
-    const guess = GUESSABLE.has(path);
-    const key = `${address(request)}|${guess ? "guess" : path === "/verify" ? "verify" : "other"}`;
-    const count = (used.get(key) ?? 0) + 1;
-    used.set(key, count);
-    // Game servers verify everyone from one address, and proofs cannot be guessed, so /verify gets far more room.
-    if (count > budget * (guess ? 1 : path === "/verify" ? 200 : 10)) throw new Refusal(429, "rate_limited", "Too many tries. Wait a minute.");
-  };
 
   const send = (response: ServerResponse, status: number, body: unknown, type = "application/json") => {
     response.writeHead(status, {
@@ -79,32 +78,6 @@ export async function startServer(options: ServerOptions = {}) {
     throw new Refusal(400, "bad_request", "Send a JSON object.");
   };
 
-  const route = async (request: IncomingMessage, path: string) => {
-    const origin = request.headers.origin ?? "";
-    const auth = () => parties.authenticate(request.headers.authorization?.replace(/^Bearer /, ""), origin);
-    spend(request, path);
-    if (request.method === "GET" && path === "/party") return parties.snapshot(auth().room.id);
-    if (request.method !== "POST") throw new Refusal(404, "not_found", "No such endpoint.");
-    const body = await read(request);
-    switch (path) {
-      case "/parties": return parties.create(body.username, origin);
-      case "/join": return parties.join(body, origin);
-      case "/invite/lookup": return parties.lookup(body);
-      case "/handoff/redeem": return parties.redeem(body.handoff, origin);
-      case "/verify": return parties.verify(body.proof, body.audience);
-      case "/handoff": return parties.handoff(auth(), body.url);
-      case "/party/invite": return parties.invite(auth());
-      case "/party/invite/reset": parties.resetInvite(auth()); return {};
-      case "/party/rename": parties.rename(auth(), body.username); return {};
-      case "/party/leave": parties.leave(auth()); return {};
-      case "/party/remove": parties.remove(auth(), body.memberId); return {};
-      case "/party/host": parties.transferHost(auth(), body.memberId); return {};
-      case "/party/travel": parties.travel(auth(), body.url); return {};
-      case "/party/proof": return parties.proof(auth(), body.audience);
-      default: throw new Refusal(404, "not_found", "No such endpoint.");
-    }
-  };
-
   const server = createServer(async (request, response) => {
     try {
       const { pathname } = new URL(request.url ?? "/", "http://x");
@@ -114,11 +87,14 @@ export async function startServer(options: ServerOptions = {}) {
       }
       if (pathname === "/") return send(response, 200, "Open Party Protocol server, version 1.\n", "text/plain");
       if (!pathname.startsWith(`${PREFIX}/`)) throw new Refusal(404, "not_found", "No such endpoint.");
-      send(response, 200, await route(request, pathname.slice(PREFIX.length)));
+      const path = pathname.slice(PREFIX.length);
+      limiter.spend(address(request), path);
+      const body = request.method === "POST" ? await read(request) : {};
+      send(response, 200, route(parties, { method: request.method ?? "", path, origin: request.headers.origin ?? "", authorization: request.headers.authorization, body }));
     } catch (error) {
       const refusal = error instanceof Refusal ? error : new Refusal(500, "server_error", "Something went wrong.");
       if (!(error instanceof Refusal)) console.error(error);
-      send(response, refusal.status, { error: { code: refusal.code, message: refusal.message } });
+      send(response, refusal.status, errorBody(refusal));
     }
   });
 
@@ -138,14 +114,15 @@ export async function startServer(options: ServerOptions = {}) {
       }
       if (message?.type === "ping") return socket.send('{"type":"pong"}');
       if (message?.type !== "hello" || sockets.has(socket)) return;
+      const origin = request.headers.origin ?? "";
       try {
-        const auth = parties.authenticate(message.credential, request.headers.origin ?? "");
+        const auth = parties.authenticate(message.credential, origin);
         clearTimeout(deadline);
-        sockets.set(socket, { party: auth.room.id, member: auth.seat.id });
+        sockets.set(socket, { party: auth.room.id, member: auth.seat.id, origin: auth.seat.at });
         parties.connect(auth);
         socket.send(JSON.stringify({ type: "party", party: parties.snapshot(auth.room.id) }));
-      } catch {
-        socket.send(JSON.stringify({ type: "end", reason: "expired" }));
+      } catch (error) {
+        socket.send(JSON.stringify(refusedHello(error)));
         socket.close(4001, "unauthorized");
       }
     });
@@ -159,7 +136,7 @@ export async function startServer(options: ServerOptions = {}) {
 
   const timers = [
     setInterval(() => parties.sweep(), options.sweepMs ?? 5_000),
-    setInterval(() => { used = new Map(); }, 60_000),
+    setInterval(() => limiter.reset(), 60_000),
     // Drop connections that stopped answering.
     setInterval(() => {
       for (const socket of wss.clients) {
