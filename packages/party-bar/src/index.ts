@@ -31,7 +31,12 @@ const CSS = `
 :host(:not([position=corner]):not([position=static])) { left:0; right:0; top:0; bottom:auto; max-width:none; }
 :host(:not([position=corner]):not([position=static])) .bar { box-sizing:border-box; height:var(--party-height, 51px); border-width:0 0 1px; border-radius:0; box-shadow:none; padding:0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); gap:10px; }
 @media (max-width:600px) { :host(:not([position=corner]):not([position=static])) .bar { height:var(--party-height, 41px); gap:var(--party-gap); } }
-:host(:not([position=corner])) .avatars { overflow:visible; padding:0; gap:0; cursor:pointer; --party-avatar-size:31px; }
+/* On a narrow screen the code and faces keep their size; extra buttons are what scrolls. */
+.actions { display:contents; }
+:host(:not([position=corner])) .actions { display:flex; align-items:center; gap:var(--party-gap); min-width:0; overflow-x:auto; scrollbar-width:none; }
+:host(:not([position=corner])) .code { flex:none; }
+@media (max-width:600px) { :host(:not([position=corner])) .code { font-size:.77rem; padding:0 9px; } :host(:not([position=corner])) .bar button, :host(:not([position=corner])) ::slotted(button[slot]) { font-size:.8rem; padding:0 8px; } }
+:host(:not([position=corner])) .avatars { flex:none; overflow:visible; padding:0; gap:0; cursor:pointer; --party-avatar-size:31px; }
 :host(:not([position=corner])) .avatars li + li { margin-left:-10px; }
 :host(:not([position=corner])) .avatars li:nth-child(n+4):not(.count) { display:none; }
 :host(:not([position=corner])) .avatar { box-shadow:0 0 0 2px var(--party-bg); }
@@ -49,7 +54,7 @@ const CSS = `
 .avatars { display:flex; gap:4px; overflow-x:auto; min-width:0; list-style:none; margin:0; padding:6px 2px 2px; }
 .avatar { position:relative; flex:none; width:var(--party-avatar-size); height:var(--party-avatar-size); border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:600; }
 .avatar.away { opacity:.45; }
-.crown { position:absolute; top:-6px; right:-5px; box-sizing:border-box; width:17px; height:17px; padding:2px; border-radius:50%; background:var(--party-crown, #ffc62b); color:#1c1500; box-shadow:0 0 0 1.5px var(--party-bg); }
+.crown { z-index:2; position:absolute; top:-6px; right:-5px; box-sizing:border-box; width:17px; height:17px; padding:2px; border-radius:50%; background:var(--party-crown, #ffc62b); color:#1c1500; box-shadow:0 0 0 1.5px var(--party-bg); }
 button { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:calc(var(--party-radius) - 6px); min-height:36px; min-width:36px; padding:0 10px; white-space:nowrap; cursor:pointer; transition:background .15s; }
 button:hover { background:color-mix(in srgb, var(--party-fg) 10%, transparent); }
 :focus-visible { outline:2px solid var(--party-accent); outline-offset:2px; }
@@ -81,7 +86,7 @@ const HTML = `
   <ul class="avatars" data-in data-act="toggle" part="members" aria-label="Party members"></ul>
   <button data-corner data-in data-act="invite" data-hide="invite" part="button" aria-label="Copy invite link" title="Invite friends">+</button>
   <button data-act="follow" part="button" hidden>Rejoin party</button>
-  <slot name="actions"></slot>
+  <span class="actions"><slot name="actions"></slot></span>
   <button data-act="toggle" part="button" aria-expanded="false" aria-label="Party menu">⋯</button>
 </div>
 <div class="panel" part="panel" hidden role="dialog" aria-label="Party menu">
