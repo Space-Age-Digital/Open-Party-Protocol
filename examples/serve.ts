@@ -4,6 +4,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 export interface Config {
   port: number;
+  /** Public address, when something (a TLS proxy) sits in front. */
+  origin?: string;
   /** The party server this site starts parties on. */
   party: string;
   /** Party servers this site accepts. */

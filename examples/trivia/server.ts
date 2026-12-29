@@ -1,11 +1,11 @@
 import { verifyMember } from "@open-party/sdk/service";
 import { body, type Config, json, serve } from "../serve.ts";
 
-export function trivia(config: Config) {
-  const origin = `http://localhost:${config.port}`;
+export function trivia(config: Config & { fetch?: typeof fetch }) {
+  const origin = config.origin ?? `http://localhost:${config.port}`;
   // group -> member -> what we need to re-check them. The game decides what a room is; the protocol does not.
   const rooms = new Map<string, Map<string, { name: string; server: string; proof: string; answered: boolean }>>();
-  const check = (server: string, proof: string) => verifyMember({ server, proof, audience: origin, servers: config.accept });
+  const check = (server: string, proof: string) => verifyMember({ server, proof, audience: origin, servers: config.accept, fetch: config.fetch });
 
   const files = { "/": new URL("./index.html", import.meta.url), "/party-voice.js": new URL("../party-voice/party-voice.js", import.meta.url) };
   return serve(config, files, async (url, request, response) => {

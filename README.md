@@ -1,28 +1,50 @@
 # Open Party Protocol
 
-Friends stay together as they move between independently hosted multiplayer games. The party is the group; the game is wherever they are. *(Working name. Nothing is published to npm or a CDN yet.)*
+## What is this?
+
+An open protocol, SDK and party bar that keep a group of friends together as they move between independently hosted multiplayer games. The party is the group; the game is wherever they are. *(Working name.)*
+
+## Why are we doing this?
+
+AI is rapidly lowering the barriers to game development. Over the coming years, an enormous number of games will be made by individuals and small teams. As games become more abundant, access to players and their attention becomes increasingly valuable.
+
+We're already seeing large technology companies move into AI game creation with their own distribution platforms. The open web offers an alternative, giving independent developers the means to build, host, distribute and monetize their games on their own terms.
+
+Multiplayer games, however, have a particular problem. Independently hosted games don't benefit from the shared social infrastructure that makes centralized gaming platforms so convenient for groups of friends.
+
+Open Party Protocol originated from a practical need at [FriendSlop.lol](https://friendslop.lol), where we want players to remain together as they move between our multiplayer games. Rather than build another proprietary party system, it makes more sense to open it up to other developers.
+
+The project includes a lightweight SDK and a customizable party bar that can be added to an existing browser game with a single script. Once the CDN is live, you can hand the integration documentation to your coding agent and make your game part of an interoperable network of independently hosted multiplayer games.
+
+Much like the webrings of the early internet, compatible games can share audiences without giving up ownership of their distribution. Anyone can operate a party server, extend the party bar or build entirely new services around the protocol.
+
+FriendSlop is a participant in this network, not a prerequisite for it.
 
 ## Add a party bar
 
-Point at any party server (or [run your own](docs/server-operators.md)):
-
 ```html
-<script type="module" src="https://party.example.com/party.js"></script>
-<party-bar></party-bar>
+<script type="module" src="CDN/party.js"></script>
+<party-bar server="https://party.example.com"></party-bar>
 ```
 
-Players can now start a party, invite friends and travel together.
+`CDN` is a pinned release, `https://cdn.jsdelivr.net/gh/Space-Age-Digital/Open-Party-Protocol@<tag or commit>/cdn`. `server` is any party server ([run your own](docs/server-operators.md)). Players can now start a party, invite friends and travel together.
 
 ## Connect your game
 
 ```js
-import { connect } from "https://party.example.com/party.js";
+import { connect } from "CDN/party.js";
 
 const party = await connect();
 party.on("connect", ({ group, member }) => joinRoom(group.id, member.username));
 ```
 
-That is the whole integration. `group.id` is the same for everyone in the party. The `connect` handler runs even if you add it late. Everything else (`change`, `memberJoined` and so on) is optional.
+That is the whole integration. `group.id` is the same for everyone in the party. The `connect` handler runs even if you add it late. Everything else is optional.
+
+If your game has its own room codes, show one in the bar until a party exists:
+
+```js
+document.querySelector("party-bar").setAttribute("room-code", "WXYZ");
+```
 
 If the room must be private, [check membership on your server](docs/game-developers.md#private-rooms).
 
@@ -34,7 +56,7 @@ If the room must be private, [check membership on your server](docs/game-develop
   <button slot="actions" id="go">Next game</button>
 </party-bar>
 <script type="module">
-  import { connect } from "https://party.example.com/party.js";
+  import { connect } from "CDN/party.js";
   const party = await connect();
   go.onclick = () => party.travel("https://another-game.com");
 </script>

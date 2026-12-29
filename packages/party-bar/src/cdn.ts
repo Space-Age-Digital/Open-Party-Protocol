@@ -2,7 +2,8 @@
 import { Party, PartyError } from "@open-party/sdk";
 import { register } from "./index.ts";
 
-const server = new URL(".", import.meta.url).href;
+declare const SELF_HOSTED: boolean;
+const server = SELF_HOSTED ? new URL(".", import.meta.url).href : undefined;
 register(server);
 export const connect = (options: Parameters<typeof Party.connect>[0] = {}) => Party.connect({ server, ...options });
 export { Party, PartyError };

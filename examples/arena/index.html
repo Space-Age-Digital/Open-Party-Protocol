@@ -32,7 +32,7 @@
     enter(member.username, group.id);
   });
   // Removed or left? You keep playing, just not as part of the group.
-  party.on("end", () => enter("Solo player"));
+  party.on("end", ({ reason }) => reason !== "moved" && enter("Solo player"));
   if (!party.inParty) enter("Solo player");
 
   document.querySelector("[data-go]").addEventListener("click", (e) => party.travel(e.target.dataset.go).catch((x) => alert(x.message)));

@@ -1,10 +1,23 @@
 {
   "name": "@open-party/server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "bin": { "open-party-server": "./dist/cli.js" },
-  "files": ["dist", "public"],
-  "dependencies": { "@open-party/sdk": "0.1.0", "ws": "^8.18.0" }
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "open-party-server": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "public"
+  ],
+  "dependencies": {
+    "@open-party/sdk": "0.2.0",
+    "ws": "^8.18.0"
+  }
 }

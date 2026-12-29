@@ -39,6 +39,8 @@ input { font:inherit; color:inherit; background:transparent; border:1px solid va
 .line { display:flex; gap:6px; }
 .line button { flex:none; }
 ::slotted(button[slot]) { font:inherit; color:inherit; background:transparent; border:1px solid var(--party-border); border-radius:calc(var(--party-radius) - 6px); min-height:36px; padding:0 10px; cursor:pointer; }
+.code { font-variant-numeric:tabular-nums; letter-spacing:.06em; font-weight:600; }
+@media (pointer:coarse) { input { font-size:16px; } }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 ::slotted([slot=logo]) { max-height:28px; max-width:120px; }
 @media (pointer:coarse) { button { min-height:44px; min-width:44px; } }
@@ -50,9 +52,10 @@ const HTML = `
   <slot name="logo"></slot>
   <span data-out><button data-act="start" part="button">Start a party</button></span>
   <span data-out><button data-act="have-code" part="button">Join</button></span>
+  <button class="code" data-act="copy-code" data-hide="code" part="button code" hidden></button>
   <ul class="avatars" data-in part="members" aria-label="Party members"></ul>
   <button data-in data-act="invite" data-hide="invite" part="button" aria-label="Copy invite link" title="Invite friends">+</button>
-  <button data-in data-act="follow" part="button" hidden>Rejoin party</button>
+  <button data-act="follow" part="button" hidden>Rejoin party</button>
   <slot name="actions"></slot>
   <button data-in data-act="toggle" part="button" aria-expanded="false" aria-label="Party menu">⋯</button>
 </div>
@@ -74,9 +77,10 @@ const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 /**
  * <party-bar server="https://party.example.com">. Built only on the public SDK.
  * Slots: logo, actions, menu, and member-<id> (laid over that member's avatar).
- * Attributes: server, servers (party servers this site accepts), theme="dark", position="top|static", hide="invite leave reset".
+ * Attributes: room-code and room-link (your game's own room, shown until a party exists), server, servers (party servers this site accepts), theme="dark", position="top|static", hide="invite code leave reset".
  */
 export class PartyBar extends Base {
+  static observedAttributes = ["room-code", "room-link", "hide"];
   party: Party | null = null;
   #actions = new Map<string, MemberAction>();
   #stop: Array<() => void> = [];
@@ -98,10 +102,20 @@ export class PartyBar extends Base {
     this.#render();
   }
 
+  attributeChangedCallback() {
+    this.#render();
+  }
+
   connectedCallback() {
     if (!this.#root) {
       this.#root = this.attachShadow({ mode: "open" });
       this.#root.innerHTML = `<style>${CSS}</style>${HTML}`;
+      // Games often take keys and touches for themselves. What happens inside the bar stays in the bar.
+      for (const type of ["keydown", "keyup", "keypress", "pointerdown", "touchstart", "touchend"]) {
+        this.addEventListener(type, (event) => {
+          if ((event.composedPath()[0] as Node).getRootNode?.() === this.#root) event.stopPropagation();
+        });
+      }
       this.#root.addEventListener("click", (event) => void this.#click(event));
       this.#root.addEventListener("submit", (event) => void this.#submit(event));
       this.#root.addEventListener("keydown", (event) => {
@@ -109,7 +123,8 @@ export class PartyBar extends Base {
       });
     }
     const servers = this.getAttribute("servers")?.split(/\s+/).filter(Boolean);
-    void Party.connect({ server: this.getAttribute("server") ?? this.defaultServer, servers }).then((party) => {
+    const destination = this.getAttribute("destination") ?? undefined;
+    void Party.connect({ server: this.getAttribute("server") ?? this.defaultServer, servers, destination }).then((party) => {
       if (!this.isConnected) return;
       this.party = party;
       this.#stop = [
@@ -117,9 +132,10 @@ export class PartyBar extends Base {
         party.on("memberJoined", (m) => this.#announce(`${m.username} joined the party`)),
         party.on("memberLeft", (m) => this.#announce(`${m.username} left the party`)),
         party.on("memberRemoved", (m) => this.#announce(`${m.username} was removed`)),
+        party.on("travelFailed", () => this.#open(true)),
         party.on("end", ({ reason }) => {
           this.#error = reason === "removed" ? "You were removed from the party." : reason === "expired" ? "That party has ended." : "";
-          this.#open(Boolean(this.#error));
+          if (reason !== "moved") this.#open(Boolean(this.#error));
         }),
       ];
       this.#render();
@@ -176,6 +192,7 @@ export class PartyBar extends Base {
       if (act === "start") await party.create();
       else if (act === "invite") await this.#copyInvite(party);
       else if (act === "follow") await party.follow();
+      else if (act === "copy-code") await this.#copyCode(party);
       else if (act === "leave") await party.leave();
       else if (act === "reset") await party.resetInvite();
       else if (act === "remove" && member) await party.remove(member);
@@ -185,17 +202,38 @@ export class PartyBar extends Base {
   }
 
   async #copyInvite(party: Party) {
-    const { url, code } = await party.invite();
+    const invite = party.invite();
+    // Safari only allows copying straight from the tap, so hand the clipboard a promise of the link.
+    let copied = false;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": invite.then(({ url }) => new Blob([url], { type: "text/plain" })) })]);
+      copied = true;
+    } catch {
+      // Shown below to copy by hand.
+    }
+    const { url, code } = await invite;
     const link = this.#find<HTMLInputElement>("[data-link]");
     link.value = url;
     link.hidden = false;
     this.#open(true);
+    if (!copied) link.select();
+    this.#error = copied ? `Invite link copied. Code: ${code}` : `Copy this link, or share the code ${code}`;
+  }
+
+  /** The party code once there is a party; before that, the game's own room. */
+  async #copyCode(party: Party) {
+    const roomCode = this.getAttribute("room-code");
+    const text = party.state?.code ?? this.getAttribute("room-link") ?? roomCode;
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(url);
-      this.#error = `Invite link copied. Code: ${code}`;
+      await navigator.clipboard.writeText(text);
+      this.#announce("Copied");
+      const chip = this.#find('[data-act="copy-code"]');
+      chip.textContent = "Copied ✓";
+      setTimeout(() => this.#render(), 1200);
     } catch {
-      link.select();
-      this.#error = `Copy this link, or share the code ${code}`;
+      this.#error = `Copy this: ${text}`;
+      this.#open(true);
     }
   }
 
@@ -221,10 +259,20 @@ export class PartyBar extends Base {
     for (const el of root.querySelectorAll<HTMLElement>("[data-in],[data-out]")) {
       el.hidden = el.hasAttribute("data-in") !== inParty || (el.hasAttribute("data-host") && !party.isHost) || hidden.includes(el.dataset.hide!);
     }
-    const elsewhere = party.destination && party.destination.url.split("#")[0] !== location.href.split("#")[0];
-    this.#find('[data-act="follow"]').hidden = !elsewhere;
-    const away = inParty && !party.connected;
-    this.#find("[data-status]").textContent = this.#error || (away ? "Reconnecting…" : "");
+    const apart = party.destination && new URL(party.destination.url).href.split("#")[0] !== location.href.split("#")[0];
+    const follow = this.#find('[data-act="follow"]');
+    follow.hidden = !(apart || party.travelError);
+    follow.hidden ||= !party.destination;
+    follow.textContent = party.travelError ? "Try again" : "Rejoin party";
+    const code = this.#find('[data-act="copy-code"]');
+    const shown = party.state?.code ?? this.getAttribute("room-code");
+    code.hidden = !shown || hidden.includes("code");
+    code.textContent = shown;
+    code.setAttribute("aria-label", `Copy ${inParty ? "party" : "room"} code ${shown}`);
+    code.title = inParty ? "Party code (tap to copy)" : "Room code (tap to copy)";
+    const offline = inParty && !party.connected;
+    const moved = party.elsewhere ? "Your party has moved on." : "";
+    this.#find("[data-status]").textContent = this.#error || party.travelError?.message || (offline ? "Reconnecting…" : moved);
     const name = this.#find<HTMLInputElement>("[data-rename] input");
     name.placeholder = party.currentMember?.username ?? "";
 

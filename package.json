@@ -16,8 +16,9 @@
     "lint": "biome lint packages examples tests",
     "typecheck": "tsc -p tsconfig.json",
     "test": "npm run build && node --test tests/protocol.ts",
-    "test:browser": "npm run build && node --test tests/browser.ts",
-    "check": "npm run lint && npm run build && npm run typecheck && node --test tests/protocol.ts tests/browser.ts"
+    "test:browser": "npm run build && node --test tests/browser.ts tests/domains.ts",
+    "test:worker": "npm run build && tests/worker.sh",
+    "check": "npm run lint && npm run build && git diff --exit-code cdn && npm run typecheck && node --test --test-concurrency=1 tests/protocol.ts tests/browser.ts tests/domains.ts && tests/worker.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
@@ -25,6 +26,7 @@
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "playwright": "^1.63.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
   }
 }

@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test site</title>
+<body>
+<script type="module">
+  // ?cdn loads the CDN build from its own domain; otherwise the copy the party server hosts.
+  const cdn = new URLSearchParams(location.search).has("cdn");
+  const bar = document.createElement("party-bar");
+  bar.setAttribute("server", "{{PARTY}}");
+  const room = new URLSearchParams(location.search).get("room");
+  if (room) bar.setAttribute("room-code", room);
+  document.body.append(bar);
+  await import(cdn ? "https://cdn.opp-files.test/party.js" : "{{PARTY}}/party.js");
+  // A game that takes every key press for itself.
+  addEventListener("keydown", (e) => e.preventDefault());
+</script>
