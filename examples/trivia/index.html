@@ -34,6 +34,7 @@
       // A proof says "this visitor is this party member" to our server, without handing over the credential.
       if (!proof || proof.expiresAt - Date.now() < 60_000) proof = await party.proof(location.origin);
       const response = await fetch("/room", { method: "POST", body: JSON.stringify({ server: proof.server, proof: proof.proof, answer }) });
+      if (!party.inParty) return; // removed or left while we were asking: keep the message that says so
       if (!response.ok) { proof = undefined; return outside("You are not allowed in that room."); }
       const room = await response.json();
       note.textContent = "Your party's private room";
