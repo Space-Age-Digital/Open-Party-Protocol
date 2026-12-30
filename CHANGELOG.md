@@ -2,6 +2,7 @@
 
 ## 0.3.0 (unreleased)
 
+- `bar.options.start` lets a site add its own step before a party starts.
 - Invite links are short: `#party=ABC234`. Older long links and `#opp=` still work.
 
 ## 0.2.0 (unreleased)
