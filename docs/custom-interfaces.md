@@ -16,6 +16,7 @@ bar.options = {
   hide: ["reset"],       // "actions" (player dropdowns), "code", "leave", "reset", "rename"
   roomCode: "WXYZ", roomLink: "https://my.game/?room=WXYZ",
   links: [{ label: "Back to home", url: "/" }],
+  start: (party) => showMyThing().then(() => party.create()), // your own step before a party starts
   labels: { party: "Fiesta", start: "Empezar" },
 };
 ```

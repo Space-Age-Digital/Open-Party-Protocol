@@ -72,6 +72,8 @@ export interface BarOptions {
   /** Your game's own room, shown until there is a party. */
   roomCode?: string;
   roomLink?: string;
+  /** What "Start a party" does, for a site with a step of its own first. Call `party.create()` when ready. */
+  start?: (party: Party) => unknown;
   /** Extra links in the menu. */
   links?: Array<{ label: string; url: string }>;
   /** Any of the bar's words, for translation or tone. */
@@ -404,7 +406,7 @@ export class PartyBar extends Base {
     }
     if (act === "custom" || act === "host" || act === "remove") this.#expanded = "";
     await this.#run(async () => {
-      if (act === "start") await party.create();
+      if (act === "start") await (this.#options.start ? this.#options.start(party) : party.create());
       else if (act === "follow") await party.follow();
       else if (act === "copy-code") await this.#copyCode(party);
       else if (act === "leave") await party.leave();
